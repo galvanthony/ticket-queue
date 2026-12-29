@@ -208,22 +208,27 @@ def call_llm_openrouter(
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},
         ],
-        "max_tokens": 1024,
+        "max_tokens": 2048,
         "temperature": 0.75,
+        "reasoning": {"exclude": True},
     }
 
     logger.info(f"Calling OpenRouter ({selected_model})...")
-    resp = requests.post(
-        "https://openrouter.ai/api/v1/chat/completions",
-        headers=headers,
-        json=payload,
-        timeout=30,
-    )
-    resp.raise_for_status()
-    content = resp.json()["choices"][0]["message"].get("content")
-    if not content:
-        raise ValueError(f"OpenRouter returned empty content for model {selected_model}")
-    return content
+    last_err = None
+    for attempt in range(1, 3):
+        resp = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers=headers,
+            json=payload,
+            timeout=30,
+        )
+        resp.raise_for_status()
+        content = resp.json()["choices"][0]["message"].get("content")
+        if content and content.strip():
+            return content
+        last_err = ValueError(f"OpenRouter returned empty content for {selected_model} (attempt {attempt})")
+        logger.warning(str(last_err))
+    raise last_err
 
 
 def call_llm_gemini(
