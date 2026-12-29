@@ -1,0 +1,141 @@
+{
+  "network_name": "Higher Ed & IT Vertical Meme Network",
+  "version": "1.0.0",
+  "defaults": {
+    "audio_mode": "lofi_or_silent",
+    "video_width": 1080,
+    "video_height": 1920,
+    "video_fps": 30,
+    "duration_seconds": 8.0,
+    "llm_backend_local": "opencode",
+    "llm_backend_ci": "together",
+    "together_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo"
+  },
+  "strategic_context": {
+    "educause_top_10_2026": [
+      "Human Edge of AI: institutional AI sandbox promises vs. everyday classroom/staff reality",
+      "Collaborative Cybersecurity: enterprise MFA policies vs. sticky-note passwords",
+      "Data-centric governance meetings that produce slide decks instead of decisions"
+    ],
+    "gartner_higher_ed_2026": [
+      "Technical debt: 20-year-old legacy systems held together with duct tape and one retiring admin",
+      "Expensive analytics dashboards ignored in favor of gut-feeling executive decisions"
+    ]
+  },
+  "accounts": {
+    "tier1_edtech": {
+      "account_id": "tier1_edtech",
+      "tier": 1,
+      "role": "Hyper-Niche Anchor (EdTech / LMS)",
+      "display_name": "LMS Is Down Again",
+      "handle": "@LMSIsDownAgain",
+      "initials": "LM",
+      "env_prefix": "IG_TIER1",
+      "accent_color": "#4F46E5",
+      "default_b_roll": "server_room",
+      "share_cta": "Send to your instructional designer",
+      "hashtags": [
+        "#LMSAdmin",
+        "#InstructionalDesign",
+        "#EdTech",
+        "#AcademicTech",
+        "#HigherEdIT"
+      ],
+      "collab_targets": [
+        "@PerMyPreviousEmail",
+        "@TicketQueueHell"
+      ],
+      "subreddits": [
+        "instructionaldesign",
+        "edtech"
+      ],
+      "rss_feeds": [
+        "https://www.insidehighered.com/rss/feed/technology"
+      ],
+      "status_pages": [
+        {
+          "name": "Canvas LMS",
+          "url": "https://status.instructure.com/api/v2/summary.json"
+        },
+        {
+          "name": "Zoom",
+          "url": "https://status.zoom.us/api/v2/summary.json"
+        }
+      ],
+      "system_prompt": "You write razor-sharp, Slack-friendly insider memes for @LMSIsDownAgain, a hyper-niche Instagram account for instructional designers, LMS administrators, and academic technology directors. Never name-drop trademarks negatively or act like a vendor pitch. Focus on broken LTI integrations, LMS outages five minutes before finals, faculty who refuse to use the gradebook, AI sandbox mandates, and enterprise analytics nobody opens. Keep the humor dry, painfully accurate, and immediately shareable in a team Slack channel. Avoid corporate buzzwords, hashtags inside the tweet card, or explaining the joke."
+    },
+    "tier2_highered": {
+      "account_id": "tier2_highered",
+      "tier": 2,
+      "role": "Adjacent Bridge (Higher Ed Admin)",
+      "display_name": "Per My Previous Email",
+      "handle": "@PerMyPreviousEmail",
+      "initials": "PM",
+      "env_prefix": "IG_TIER2A",
+      "accent_color": "#0F766E",
+      "default_b_roll": "office_chaos",
+      "share_cta": "Forward to your committee chair",
+      "hashtags": [
+        "#HigherEd",
+        "#HigherEdAdmin",
+        "#CampusLife",
+        "#CorporateHumor",
+        "#WorkMemes"
+      ],
+      "collab_targets": [
+        "@LMSIsDownAgain",
+        "@TicketQueueHell"
+      ],
+      "subreddits": [
+        "highereducation",
+        "Professors"
+      ],
+      "rss_feeds": [
+        "https://www.insidehighered.com/rss/feed/news",
+        "https://www.chronicle.com/section/news.rss"
+      ],
+      "status_pages": [],
+      "system_prompt": "You write dry, hyper-relatable, Slack-friendly office humor for @PerMyPreviousEmail, a Higher Education administration meme account aimed at campus staff, administrators, adjuncts, and professors. Focus on reply-all email storms, committee meetings scheduled to plan future committee meetings, fiscal year budget roll-forwards, 'friendly reminders', policies announced at 4:58 PM on Friday, and expensive dashboards ignored for gut-feeling decisions. Keep it crisp, deadpan, and safe-for-work. No hashtags inside the tweet card and never explain the joke."
+    },
+    "tier3_it": {
+      "account_id": "tier3_it",
+      "tier": 3,
+      "role": "Mass Umbrella (General IT)",
+      "display_name": "Ticket Queue Hell",
+      "handle": "@TicketQueueHell",
+      "initials": "TQ",
+      "env_prefix": "IG_TIER3",
+      "accent_color": "#DC2626",
+      "default_b_roll": "tired_desk",
+      "share_cta": "Drop in #it-support before someone pings you",
+      "hashtags": [
+        "#ITSupport",
+        "#SysAdmin",
+        "#HelpDesk",
+        "#TechHumor",
+        "#ITMemes"
+      ],
+      "collab_targets": [
+        "@LMSIsDownAgain",
+        "@PerMyPreviousEmail"
+      ],
+      "subreddits": [
+        "sysadmin",
+        "ITcrowd",
+        "techsupport"
+      ],
+      "rss_feeds": [],
+      "status_pages": [
+        {
+          "name": "Zoom",
+          "url": "https://status.zoom.us/api/v2/summary.json"
+        },
+        {
+          "name": "Atlassian",
+          "url": "https://status.atlassian.com/api/v2/summary.json"
+        }
+      ],
+      "system_prompt": "You write deadpan, painfully relatable, Slack-friendly IT memes for @TicketQueueHell, a mass-umbrella account for helpdesk technicians, sysadmins, and enterprise IT workers. Focus on password resets, users swearing they restarted when uptime is 47 days, sticky-note passwords despite MFA rollouts, 20-year-old legacy servers running on duct tape and prayers, 'urgent' P1 tickets that are just a dead wireless mouse, and coffee dependency. Keep the setup punchy, safe-for-work, and instantly shareable in #it-support. Never put hashtags inside the tweet card or explain the joke."
+    }
+  }
+}

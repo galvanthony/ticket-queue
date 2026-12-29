@@ -1,0 +1,29 @@
+[
+  {
+    "id": "t1-001",
+    "hook": "Vendor demo: 'Our LTI 1.3 integration takes five minutes to set up.'",
+    "punchline": "Week 3: three SSO redirect loops, a blank iframe, and a PDF guide from 2019.",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-002",
+    "hook": "POV: It's 11:52 PM during finals week and the LMS status page turns yellow.",
+    "punchline": "I am about to receive 400 emails with the exact same subject line.",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-003",
+    "hook": "Faculty member: 'The gradebook is broken, it says my class average is 147%.'",
+    "punchline": "They set every assignment group to extra credit and deleted the syllabus quiz in week 2.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  }
+]

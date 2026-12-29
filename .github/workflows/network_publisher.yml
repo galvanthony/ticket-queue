@@ -1,0 +1,127 @@
+name: Network Meme Publisher
+
+on:
+  schedule:
+    # Run every Tuesday and Thursday at 14:00 UTC
+    - cron: '0 14 * * 2,4'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Render videos only without publishing to Instagram'
+        type: boolean
+        required: false
+        default: true
+      llm_backend:
+        description: 'Content backend (auto = queue -> gemini -> openrouter)'
+        type: choice
+        options:
+          - auto
+          - queue
+          - gemini
+          - openrouter
+          - mock
+        default: auto
+
+permissions:
+  contents: write
+
+jobs:
+  render_and_publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        account_id:
+          - tier1_edtech
+          - tier2_highered
+          - tier3_it
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install ffmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-liberation
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests feedparser praw python-dotenv loguru moviepy Pillow numpy
+
+      - name: Render Reel for ${{ matrix.account_id }}
+        env:
+          LLM_BACKEND: ${{ inputs.llm_backend || 'auto' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ secrets.OPENROUTER_MODEL }}
+          TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+          OUTPUT_DIR: ./output
+        run: |
+          python src/orchestrator.py --account ${{ matrix.account_id }} --render-only
+
+      - name: Upload Reel to GitHub Release for public HTTPS hosting
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: reel-${{ github.run_id }}-${{ matrix.account_id }}
+          ASSET: output/video/${{ matrix.account_id }}_reel.mp4
+        run: |
+          gh release create "$TAG" "$ASSET" \
+            --title "Auto Reel $TAG" \
+            --notes "Automated Reel asset for ${{ matrix.account_id }}"
+
+      - name: Publish Reel to Instagram via Meta Graph API
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        env:
+          IG_TIER1_TOKEN: ${{ secrets.IG_TIER1_TOKEN }}
+          IG_TIER1_ACCOUNT_ID: ${{ secrets.IG_TIER1_ACCOUNT_ID }}
+          IG_TIER2A_TOKEN: ${{ secrets.IG_TIER2A_TOKEN }}
+          IG_TIER2A_ACCOUNT_ID: ${{ secrets.IG_TIER2A_ACCOUNT_ID }}
+          IG_TIER3_TOKEN: ${{ secrets.IG_TIER3_TOKEN }}
+          IG_TIER3_ACCOUNT_ID: ${{ secrets.IG_TIER3_ACCOUNT_ID }}
+          DRY_RUN: 'false'
+          OUTPUT_DIR: ./output
+          VIDEO_URL: https://github.com/${{ github.repository }}/releases/download/reel-${{ github.run_id }}-${{ matrix.account_id }}/${{ matrix.account_id }}_reel.mp4
+        run: |
+          python src/orchestrator.py \
+            --account ${{ matrix.account_id }} \
+            --publish-only \
+            --video-url "$VIDEO_URL"
+
+      - name: Commit consumed queue state for ${{ matrix.account_id }}
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        env:
+          QUEUE_FILE: data/queues/${{ matrix.account_id }}.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$QUEUE_FILE"
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(queue): mark ${{ matrix.account_id }} meme used [skip ci]"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Upload rendered Reel artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel-${{ matrix.account_id }}
+          path: |
+            output/video/${{ matrix.account_id }}_reel.mp4
+            output/video/${{ matrix.account_id }}_preview.png
+            output/runs/${{ matrix.account_id }}/*.json
+          retention-days: 7

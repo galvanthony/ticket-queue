@@ -1,0 +1,29 @@
+[
+  {
+    "id": "t2-001",
+    "hook": "Someone just hit Reply All on a 4,000-person campus email to say 'please remove me.'",
+    "punchline": "Sixteen more people are now hitting Reply All to explain how Reply All works.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-002",
+    "hook": "Just got a calendar invite for a 60-minute pre-meeting to align on the agenda for Friday's committee.",
+    "punchline": "Top action item: schedule the follow-up alignment meeting.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-003",
+    "hook": "University spent $400k on an executive student-retention analytics dashboard.",
+    "punchline": "Leadership still makes the final call based on one anecdote from a donor dinner.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 8,
+    "used": false,
+    "used_at": null
+  }
+]

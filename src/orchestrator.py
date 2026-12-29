@@ -1,161 +1,195 @@
 #!/usr/bin/env python3
 """
-Main orchestration script for the automated USL Instagram pipeline.
+Unified orchestration pipeline for the Higher Ed & IT Vertical Meme Network.
 
-This script coordinates all pipeline stages:
-1. Data ingestion (USL standings, news, Twitter, accessibility metrics, culture clubs)
-2. Content filtering (prioritize culture clubs + street soccer)
-3. LLM-driven copy generation (with UnfranchisedFC manifesto ethos)
-4. Audio generation (TTS + Barrio y Rebeldía soundtrack or raw chants)
-5. Video rendering (with brutalist visual aesthetic)
-6. Instagram posting
-
-The entire pipeline embeds the anti-corporate, pro-community working-class ethos.
-
-Author: Your Team
+Driven entirely by config/accounts.json so a single repo powers every tier:
+  python src/orchestrator.py --account tier3_it --backend mock --offline --dry-run
+  python src/orchestrator.py --account tier1_edtech --backend together
 """
 
-import os
+import argparse
 import json
+import os
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
-from datetime import datetime
+from typing import Any, Dict
+
+from dotenv import load_dotenv
 from loguru import logger
 
-# Import pipeline modules
-from data_fetcher import fetch_usl_data
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+if str(REPO_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from config.account_loader import get_account_config, list_account_ids
+from data_fetcher import fetch_network_pain_points
 from llm_formatter import generate_post_content
-from media_generator import generate_audio, generate_video
-from instagram_poster import post_to_instagram
-
-# Import strategy modules (ethos integration)
-try:
-    from accessibility_metrics import consolidate_accessibility_data
-except ImportError:
-    logger.warning("accessibility_metrics module not found. Skipping inequality data.")
-    consolidate_accessibility_data = None
-
-try:
-    from culture_club_priority import filter_content_by_ethos, get_content_amplification_prompt
-except ImportError:
-    logger.warning("culture_club_priority module not found. Using generic content.")
-    filter_content_by_ethos = None
-    get_content_amplification_prompt = None
-
-try:
-    from audio_strategy import AUDIO_OPTIONS, AUDIO_STYLE_GUIDE
-except ImportError:
-    logger.warning("audio_strategy module not found. Using default TTS.")
-    AUDIO_OPTIONS = None
+from media_generator import render_tweet_reel
+from publisher import publish_reel
 
 
-def setup_output_directory():
-    """Create output directory for generated media."""
-    output_dir = Path(os.getenv("OUTPUT_DIR", "./output"))
-    output_dir.mkdir(parents=True, exist_ok=True)
-    
-    # Create subdirectories
-    (output_dir / "raw_data").mkdir(exist_ok=True)
-    (output_dir / "audio").mkdir(exist_ok=True)
-    (output_dir / "video").mkdir(exist_ok=True)
-    (output_dir / "final").mkdir(exist_ok=True)
-    
-    return output_dir
+def save_json(path: Path, payload: Dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
 
 
-def log_pipeline_state(stage: str, data: dict, output_dir: Path):
-    """Log pipeline state to JSON for debugging."""
-    log_file = output_dir / f"pipeline_log_{datetime.now().isoformat()}.json"
-    with open(log_file, "w") as f:
-        json.dump({"stage": stage, "timestamp": datetime.now().isoformat(), "data": data}, f, indent=2)
-    logger.info(f"✓ {stage} | Logged to {log_file}")
+def run_for_account(
+    account_id: str,
+    backend: str = None,
+    offline: bool = False,
+    dry_run: bool = None,
+    duration: float = None,
+    output_dir: Path = None,
+    video_url: str = None,
+    publish_only: bool = False,
+    render_only: bool = False,
+) -> Dict[str, Any]:
+    """Execute fetch -> format -> render -> publish for a single configured account."""
+    account_config = get_account_config(account_id)
+    defaults = account_config.get("_defaults", {})
+    out_dir = output_dir or Path(os.getenv("OUTPUT_DIR", "./output"))
+    reel_duration = duration if duration is not None else float(defaults.get("duration_seconds", 8.0))
+    is_dry = dry_run if dry_run is not None else os.getenv("DRY_RUN", "true").lower() in ("1", "true", "yes")
+    selected_backend = backend or os.getenv("LLM_BACKEND") or "auto"
+
+    run_meta_dir = out_dir / "runs" / account_id
+    video_path = out_dir / "video" / f"{account_id}_reel.mp4"
+
+    if publish_only:
+        meme_file = run_meta_dir / "meme_content.json"
+        if not meme_file.exists():
+            raise FileNotFoundError(f"Missing meme_content.json for --publish-only: {meme_file}")
+        with open(meme_file, "r", encoding="utf-8") as f:
+            content = json.load(f)
+    else:
+        logger.info(
+            f"Starting pipeline for {account_id} ({account_config['handle']}, Tier {account_config['tier']})"
+        )
+
+        # Stage 1: Fetch pain points + 2026 strategic context
+        raw_data = fetch_network_pain_points(account_config, offline=offline)
+        save_json(run_meta_dir / "raw_data.json", raw_data)
+
+        # Stage 2: Format into strict meme JSON (only mark queue used on live non-dry runs)
+        content = generate_post_content(
+            raw_data,
+            account_config,
+            backend=selected_backend,
+            mark_queue_used=not is_dry,
+        )
+        save_json(run_meta_dir / "meme_content.json", content)
+        logger.info(f"Hook: {content['hook']}")
+        logger.info(f"Punchline: {content['punchline']}")
+
+        # Stage 3: Render 1080x1920 Tweet-overlay Reel
+        video_path = render_tweet_reel(
+            content=content,
+            account_config=account_config,
+            output_dir=out_dir,
+            duration=reel_duration,
+        )
+
+    # Stage 4: Publish via Meta Graph API (cleanly skipped on render-only / dry run / missing secrets)
+    if render_only:
+        publish_result = {"status": "skipped", "reason": "render_only", "handle": account_config["handle"]}
+    else:
+        publish_result = publish_reel(
+            video_path=video_path,
+            caption=content["instagram_caption"],
+            account_config=account_config,
+            video_url=video_url,
+            dry_run=dry_run,
+        )
+
+    summary = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "account_id": account_id,
+        "handle": account_config["handle"],
+        "tier": account_config["tier"],
+        "backend": selected_backend,
+        "video_path": str(video_path),
+        "bg_video_tag": content["bg_video_tag"],
+        "slack_shareability_score": content["slack_shareability_score"],
+        "publish": publish_result,
+    }
+    save_json(run_meta_dir / "summary.json", summary)
+    logger.info(f"Finished {account_config['handle']} -> {video_path} (publish={publish_result['status']})")
+    return summary
 
 
-def main():
-    """Execute the full pipeline."""
-    logger.add("logs/pipeline_{time}.log", rotation="500 MB")
-    logger.info("🚀 Starting automated USL Instagram pipeline (UnfranchisedFC)...")
-    logger.info("🔥 Ethos: Anti-corporate. Pro-community. Working-class megaphone.")
-    
-    output_dir = setup_output_directory()
-    
-    try:
-        # Stage 1: Fetch Data
-        logger.info("📊 Stage 1: Fetching USL data...")
-        raw_data = fetch_usl_data()
-        log_pipeline_state("data_fetch", raw_data, output_dir)
-        
-        # Stage 1b: Add accessibility metrics (inequality data for manifesto)
-        if consolidate_accessibility_data:
-            logger.info("📊 Stage 1b: Consolidating accessibility metrics...")
-            accessibility_data = consolidate_accessibility_data()
-            raw_data["accessibility_metrics"] = accessibility_data
-            logger.info(f"✓ Added {len(accessibility_data.get('metrics', []))} inequality metrics")
-        
-        # Save raw data for reference
-        with open(output_dir / "raw_data" / "raw_input.json", "w") as f:
-            json.dump(raw_data, f, indent=2)
-        logger.info("✓ Data fetched and saved")
-        
-        # Stage 1c: Filter content by ethos (prioritize culture clubs + street soccer)
-        if filter_content_by_ethos:
-            logger.info("🏘️ Stage 1c: Filtering content by UnfranchisedFC ethos...")
-            content_item = {
-                "club": raw_data.get("sources", {}).get("featured_club", ""),
-                "title": raw_data.get("sources", {}).get("news", [{}])[0].get("title", ""),
-                "body": raw_data.get("sources", {}).get("news", [{}])[0].get("description", "")
-            }
-            filtered_content = filter_content_by_ethos(content_item)
-            raw_data["content_ethos"] = filtered_content
-            logger.info(f"✓ Content filtered: {filtered_content.get('ethos', 'generic')} (priority: {filtered_content.get('priority')})")
-        
-        # Stage 2: Generate LLM-driven content (with manifesto ethos embedded)
-        logger.info("📝 Stage 2: Generating copy via LLM (with UnfranchisedFC system prompt)...")
-        llm_backend = os.getenv("LLM_BACKEND", "opencode")  # Default to free OpenCode Zen
-        post_content = generate_post_content(raw_data, backend=llm_backend)
-        log_pipeline_state("llm_format", post_content, output_dir)
-        
-        # Save LLM output
-        with open(output_dir / "raw_data" / "llm_output.json", "w") as f:
-            json.dump(post_content, f, indent=2)
-        logger.info(f"✓ LLM generated content:\n  Voiceover: {post_content['voiceover'][:50]}...\n  Caption: {post_content['caption'][:50]}...")
-        
-        # Stage 3: Generate Audio
-        logger.info("🎵 Stage 3: Generating audio...")
-        # Choose audio strategy: raw chants (primary), protest soundtrack (secondary), or TTS (fallback)
-        audio_strategy = os.getenv("AUDIO_STRATEGY", "raw_chants")  # Default to chants
-        logger.info(f"   Using audio strategy: {audio_strategy}")
-        
-        audio_path = generate_audio(post_content["voiceover"], output_dir)
-        logger.info(f"✓ Audio generated: {audio_path}")
-        
-        # Stage 4: Generate Video (with brutalist aesthetic)
-        logger.info("🎬 Stage 4: Rendering video with brutalist aesthetic...")
-        logger.info("   Applying: High contrast, film grain, punk-rock energy")
-        video_path = generate_video(post_content, audio_path, output_dir, apply_brutalism=True)
-        logger.info(f"✓ Video generated: {video_path}")
-        
-        # Stage 5: Post to Instagram (optional - don't fail pipeline if this doesn't work)
-        logger.info("📱 Stage 5: Attempting to post to Instagram...")
-        try:
-            result = post_to_instagram(video_path, post_content["caption"])
-            if result:
-                logger.info(f"✓ Successfully posted to Instagram!")
-                log_pipeline_state("instagram_post", {"status": "success", "media_id": result}, output_dir)
-            else:
-                logger.warning("⚠ Post to Instagram failed. Check credentials.")
-                log_pipeline_state("instagram_post", {"status": "failed"}, output_dir)
-        except Exception as ig_error:
-            logger.warning(f"⚠ Instagram posting skipped: {ig_error}")
-            logger.info("   (This is optional - video was generated successfully)")
-            log_pipeline_state("instagram_post", {"status": "skipped", "reason": str(ig_error)}, output_dir)
-        
-        logger.info("✅ Pipeline complete!")
-        logger.info("🔥 UnfranchisedFC: Soccer from the streets. Pro/rel is justice.")
-        logger.info(f"📊 Video saved to: {video_path}")
-        
-    except Exception as e:
-        logger.error(f"❌ Pipeline failed at: {e}", exc_info=True)
-        raise
+def main() -> None:
+    load_dotenv(REPO_ROOT / ".env")
+
+    parser = argparse.ArgumentParser(description="Run the Vertical Meme Network pipeline.")
+    parser.add_argument(
+        "--account",
+        default=os.getenv("ACCOUNT_ID", "tier3_it"),
+        help=f"Account ID to run ({', '.join(list_account_ids())}, or 'all').",
+    )
+    parser.add_argument(
+        "--backend",
+        choices=["auto", "queue", "gemini", "openrouter", "together", "opencode", "mock"],
+        default=None,
+        help="Content backend override (default: auto = queue -> gemini -> openrouter -> together).",
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Skip live Reddit/RSS/status HTTP calls and use curated pain points.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=None,
+        help="Render videos without calling Meta Graph API.",
+    )
+    parser.add_argument(
+        "--duration",
+        type=float,
+        default=None,
+        help="Override Reel duration in seconds.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="Override output directory (default: ./output).",
+    )
+    parser.add_argument(
+        "--video-url",
+        default=None,
+        help="Explicit public HTTPS video URL for Meta Graph API publishing.",
+    )
+    parser.add_argument(
+        "--publish-only",
+        action="store_true",
+        help="Skip fetch/LLM/render and publish existing output/video/<account>_reel.mp4.",
+    )
+    parser.add_argument(
+        "--render-only",
+        action="store_true",
+        help="Fetch/LLM/render without calling Meta Graph API (respects DRY_RUN for queue state).",
+    )
+    args = parser.parse_args()
+
+    out_dir = Path(args.output_dir) if args.output_dir else None
+    targets = list_account_ids() if args.account == "all" else [args.account]
+
+    for account_id in targets:
+        run_for_account(
+            account_id=account_id,
+            backend=args.backend,
+            offline=args.offline,
+            dry_run=args.dry_run,
+            duration=args.duration,
+            output_dir=out_dir,
+            video_url=args.video_url,
+            publish_only=args.publish_only,
+            render_only=args.render_only,
+        )
 
 
 if __name__ == "__main__":

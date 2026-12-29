@@ -1,36 +1,23 @@
 """
-Data fetching module: Comprehensive data architecture for UnfranchisedFC.
+Data fetching module for the Higher Ed & IT Vertical Meme Network.
 
-Sources:
-1. LIVE MATCH DATA
-   - API-Football (Sportmonks) - Live standings, results
-   - Wikipedia API - Stadium capacity, club info
-
-2. NARRATIVE & CULTURE
-   - Reddit API (PRAW) - r/USLPRO, r/MLS sentiment
-   
-3. INTERNATIONAL PLAY & TRANSFERS
-   - World Cup 2026 - USMNT/MXMNT matches, USL connections
-   - Transfer Market - Global player movement tracking
-   - Player Cross-Reference - USL players in World Cup
-   
-4. STATIC CONTEXT DATA
-   - base_camps.json - World Cup 2026 base camps
-   - usl_world_cup_players.json - USL players in World Cup
-   - transfers.json - Global transfer data
-   
-5. NEWS & UPDATES
-   - RSS feeds - USL official, team news
-   - Twitter/X feeds - Breaking updates
+Sources ("Media Diet"):
+1. Strategic Reports (Top-Down Trends): EDUCAUSE Top 10 (2026) & Gartner Higher Ed (2026)
+   loaded from config/accounts.json.
+2. Daily Trenches (Bottom-Up Complaints):
+   - Reddit subreddits (PRAW when credentials exist, otherwise public .json endpoint)
+   - Industry News RSS (Inside Higher Ed, Chronicle of Higher Education)
+   - Vendor Status Pages (Statuspage JSON API for Canvas/Instructure, Zoom, Atlassian)
+3. Curated offline fallback items per account so local renders never stall when offline.
 """
 
 import os
+import random
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
 import requests
-import json
-from datetime import datetime
 from loguru import logger
-from typing import Dict, Any, List, Optional
-from pathlib import Path
 
 try:
     import feedparser
@@ -42,427 +29,258 @@ try:
     import praw
 except ImportError:
     praw = None
-    logger.warning("praw not installed. Reddit sentiment will be skipped.")
+    logger.warning("praw not installed. Falling back to public Reddit JSON endpoint.")
 
 
-def fetch_from_api_sports() -> Dict[str, Any]:
-    """
-    Fetch USL standings from API-Football or Sportmonks.
-    
-    Supports:
-    - API-Football (rapid-api): https://rapidapi.com/api-sports/api/api-football
-    - Sportmonks: https://www.sportmonks.com/
-    
-    Both provide live standings, recent results, and team statistics.
-    """
-    try:
-        logger.info("📡 Fetching from API-Football...")
-        
-        api_key = os.getenv("API_FOOTBALL_KEY")
-        if not api_key:
-            logger.warning("⚠ API_FOOTBALL_KEY not set. Skipping live standings.")
-            return {}
-        
-        # Example: USL Championship 2026
-        # League ID varies by API - check your API docs for USL Championship ID
-        url = "https://api-football-v1.p.rapidapi.com/v3/standings"
-        params = {
-            "league": 248,  # USL Championship (verify ID with your API)
-            "season": 2026
-        }
-        headers = {
-            "X-RapidAPI-Key": api_key,
-            "X-RapidAPI-Host": "api-football-v1.p.rapidapi.com"
-        }
-        
-        response = requests.get(url, headers=headers, params=params, timeout=10)
-        response.raise_for_status()
-        
-        standings = response.json()
-        logger.info(f"✓ Fetched standings for {len(standings.get('response', []))} groups")
-        return standings
-        
-    except Exception as e:
-        logger.error(f"API-Football failed: {e}")
-        return {}
+USER_AGENT = "HigherEdITMemeNetwork/1.0 (automated research aggregator)"
+
+CURATED_FALLBACKS: Dict[str, List[Dict[str, str]]] = {
+    "tier1_edtech": [
+        {
+            "source": "curated_fallback",
+            "title": "Faculty member emails IT at 11:48 PM asking why the gradebook weighted column adds up to 147%",
+            "detail": "Also mentions they deleted the syllabus quiz in week 2 and expects Canvas to remember the old rubric.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Vendor demo promises 'zero-friction LTI 1.3 integration'",
+            "detail": "Cut to week 3: three SSO redirects, a blank iframe, and a PDF guide from 2019.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Provost announces an 'AI Innovation Sandbox' with no budget, no pilot faculty, and a keynote slide deck",
+            "detail": "Instructional design team silently opens a shared spreadsheet.",
+        },
+    ],
+    "tier2_highered": [
+        {
+            "source": "curated_fallback",
+            "title": "Someone hit Reply All to a campus-wide parking alert asking to be removed from the mailing list",
+            "detail": "47 more people hit Reply All to tell everyone to stop hitting Reply All.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Calendar invite: 'Pre-Meeting to Align on Agenda for Friday's Governance Committee Meeting'",
+            "detail": "Duration: 60 minutes. Action items: schedule a follow-up.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "University spent $400k on an executive retention dashboard",
+            "detail": "Leadership still makes decisions based on one anecdote from a donor dinner.",
+        },
+    ],
+    "tier3_it": [
+        {
+            "source": "curated_fallback",
+            "title": "User swears they restarted their laptop three times before submitting the ticket",
+            "detail": "Task Manager uptime: 47 days, 14 hours, 22 minutes.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Ticket marked CRITICAL / P1 / SYSTEM DOWN",
+            "detail": "Resolution notes: plugged wireless mouse USB receiver back in.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Company rolls out mandatory hardware MFA to eliminate weak passwords",
+            "detail": "Spotted a Post-it note taped to the monitor in Accounting with the PIN.",
+        },
+    ],
+}
 
 
-def fetch_wikipedia_club_data(club_name: str) -> Dict[str, Any]:
-    """
-    Fetch club data from Wikipedia API for stadium capacity and eligibility checks.
-    
-    For Pro/Rel content: Verify if clubs meet USL Premier requirements:
-    - 15,000+ seat stadium
-    - $70M+ ownership net worth
-    
-    Args:
-        club_name: e.g., "Sacramento Republic FC"
-    
-    Returns:
-        Club data including stadium capacity, location, ownership info
-    """
-    try:
-        logger.info(f"🏟️  Fetching Wikipedia data for {club_name}...")
-        
-        url = "https://en.wikipedia.org/w/api.php"
-        params = {
-            "action": "query",
-            "titles": club_name,
-            "prop": "extracts",
-            "explaintext": True,
-            "format": "json"
-        }
-        
-        response = requests.get(url, params=params, timeout=10)
-        response.raise_for_status()
-        
-        data = response.json()
-        pages = data.get("query", {}).get("pages", {})
-        
-        # Extract text
-        for page_id, page_data in pages.items():
-            extract = page_data.get("extract", "")
-            
-            # Parse for key metrics (basic extraction)
-            club_info = {
-                "club_name": club_name,
-                "wikipedia_summary": extract[:300],  # First 300 chars
-                "timestamp": datetime.now().isoformat()
-            }
-            
-            # Look for stadium capacity in text (basic pattern matching)
-            if "stadium" in extract.lower():
-                logger.info(f"  Found stadium info for {club_name}")
-            
-            return club_info
-        
-        return {}
-        
-    except Exception as e:
-        logger.error(f"Wikipedia fetch failed for {club_name}: {e}")
-        return {}
-
-
-def fetch_reddit_sentiment() -> List[Dict[str, Any]]:
-    """
-    Fetch top weekly posts from r/USLPRO and r/MLS for cultural sentiment.
-    
-    Uses PRAW (Python Reddit API Wrapper).
-    Requires Reddit OAuth credentials.
-    
-    This data helps the LLM adopt authentic fan voice and tone.
-    """
-    if not praw:
-        logger.warning("⚠ praw not installed. Skipping Reddit sentiment.")
-        return []
-    
-    try:
-        logger.info("🔴 Fetching Reddit sentiment from r/USLPRO...")
-        
-        reddit = praw.Reddit(
-            client_id=os.getenv("REDDIT_CLIENT_ID"),
-            client_secret=os.getenv("REDDIT_CLIENT_SECRET"),
-            user_agent=os.getenv("REDDIT_USER_AGENT", "UnfranchisedFC/1.0"),
-        )
-        
-        posts = []
-        
-        for subreddit_name in ["USLPRO", "MLS"]:
-            subreddit = reddit.subreddit(subreddit_name)
-            
-            # Get top posts from the week
-            for post in subreddit.top(time_filter="week", limit=5):
-                posts.append({
-                    "subreddit": subreddit_name,
-                    "title": post.title,
-                    "score": post.score,
-                    "url": post.url,
-                    "comments_sample": [
-                        {"text": c.body, "score": c.score}
-                        for c in post.comments[:3]  # Top 3 comments
-                    ],
-                    "timestamp": datetime.fromtimestamp(post.created_utc).isoformat()
-                })
-        
-        logger.info(f"✓ Fetched {len(posts)} posts from Reddit")
-        return posts
-        
-    except Exception as e:
-        logger.error(f"Reddit fetch failed: {e}")
-        logger.info("  (Ensure REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET are set)")
+def fetch_subreddit_posts(subreddits: List[str], limit_per_sub: int = 5) -> List[Dict[str, str]]:
+    """Fetch top/hot posts from subreddits using PRAW or public JSON."""
+    if not subreddits:
         return []
 
+    items: List[Dict[str, str]] = []
+    client_id = os.getenv("REDDIT_CLIENT_ID")
+    client_secret = os.getenv("REDDIT_CLIENT_SECRET")
 
-def fetch_rss_feeds() -> List[Dict[str, Any]]:
-    """
-    Fetch latest news from USL and team RSS feeds.
-    
-    Feeds include:
-    - USL Official news
-    - Individual club RSS feeds
-    - Soccer journalism sites
-    """
-    if not feedparser:
-        logger.warning("⚠ feedparser not installed. Skipping RSS feeds.")
-        return []
-    
-    try:
-        logger.info("📰 Fetching RSS feeds...")
-        
-        rss_urls = [
-            {"name": "USL Official", "url": "https://www.uslchampionship.com/feed"},
-            {"name": "Pittsburgh Riverhounds", "url": "https://www.riverhoundssoccer.com/feed"},
-            {"name": "Detroit City FC", "url": "https://www.detcityfc.com/feed"},
-            {"name": "Sacramento Republic", "url": "https://www.sacrepublicfc.com/feed"},
-            {"name": "Soccer.com News", "url": "https://www.soccer.com/feed"},
-            # Add more as needed
-        ]
-        
-        all_items = []
-        
-        for feed_info in rss_urls:
-            try:
-                feed = feedparser.parse(feed_info["url"])
-                
-                for entry in feed.entries[:3]:  # Top 3 items per feed
-                    all_items.append({
-                        "source": feed_info["name"],
-                        "title": entry.get("title", ""),
-                        "link": entry.get("link", ""),
-                        "summary": entry.get("summary", "")[:200],
-                        "published": entry.get("published", ""),
-                    })
-                
-                logger.info(f"  ✓ {feed_info['name']}")
-                
-            except Exception as e:
-                logger.warning(f"  ✗ {feed_info['name']}: {e}")
-        
-        logger.info(f"✓ Fetched {len(all_items)} RSS items")
-        return all_items
-        
-    except Exception as e:
-        logger.error(f"RSS fetch failed: {e}")
-        return []
+    if praw and client_id and client_secret:
+        try:
+            reddit = praw.Reddit(
+                client_id=client_id,
+                client_secret=client_secret,
+                user_agent=os.getenv("REDDIT_USER_AGENT", USER_AGENT),
+            )
+            for sub in subreddits:
+                logger.info(f"Fetching Reddit r/{sub} via PRAW...")
+                for post in reddit.subreddit(sub).hot(limit=limit_per_sub):
+                    if post.stickied:
+                        continue
+                    items.append(
+                        {
+                            "source": f"r/{sub}",
+                            "title": post.title.strip(),
+                            "detail": (post.selftext or "")[:280].strip(),
+                        }
+                    )
+            if items:
+                return items
+        except Exception as exc:
+            logger.warning(f"PRAW fetch failed, falling back to public JSON: {exc}")
 
+    headers = {"User-Agent": USER_AGENT}
+    for sub in subreddits:
+        try:
+            logger.info(f"Fetching Reddit r/{sub} via public JSON...")
+            resp = requests.get(
+                f"https://www.reddit.com/r/{sub}/hot.json",
+                params={"limit": limit_per_sub},
+                headers=headers,
+                timeout=10,
+            )
+            if resp.status_code != 200:
+                logger.warning(f"r/{sub} returned HTTP {resp.status_code}")
+                continue
+            children = resp.json().get("data", {}).get("children", [])
+            for child in children:
+                data = child.get("data", {})
+                if data.get("stickied"):
+                    continue
+                title = (data.get("title") or "").strip()
+                if title:
+                    items.append(
+                        {
+                            "source": f"r/{sub}",
+                            "title": title,
+                            "detail": (data.get("selftext") or "")[:280].strip(),
+                        }
+                    )
+        except Exception as exc:
+            logger.warning(f"Public Reddit JSON fetch failed for r/{sub}: {exc}")
 
-def load_base_camps() -> Dict[str, Any]:
-    """
-    Load static World Cup 2026 base camp data.
-    
-    This connects global superpowers (Argentina, Spain, Brazil, etc.)
-    to local USL Championship clubs, enabling narrative bridges.
-    """
-    try:
-        logger.info("🏕️  Loading World Cup base camps...")
-        
-        base_camps_path = Path(__file__).parent.parent / "data" / "base_camps.json"
-        
-        if not base_camps_path.exists():
-            logger.warning(f"base_camps.json not found at {base_camps_path}")
-            return {}
-        
-        with open(base_camps_path) as f:
-            data = json.load(f)
-        
-        logger.info(f"✓ Loaded {len(data.get('2026_world_cup_base_camps', {}).get('base_camps', []))} base camps")
-        return data
-        
-    except Exception as e:
-        logger.error(f"Failed to load base camps: {e}")
-        return {}
+    return items
 
 
-def fetch_from_twitter_accounts(handles: List[str] = None) -> List[Dict[str, Any]]:
-    """
-    Fetch recent tweets from USL-related accounts.
-    
-    Requires Twitter API v2 credentials (Bearer token).
-    
-    Default handles include:
-    - Official accounts: @USLChampionship, @USLLeagueOne, @USLLeagueTwo
-    - Analyst accounts: @BackHeeledUSL, @USLRdio, @USLTactics
-    - Commentary: @11Yanks, @TotalSoccerShow, @TheUSLShow
-    - Team/player accounts and regional soccer coverage
-    """
-    if handles is None:
-        handles = [
-            # Official USL accounts
-            "USLChampionship",
-            "USLLeagueOne",
-            "USLLeagueTwo",
-            "UPSL",
-            
-            # Analysis & Tactical
-            "BackHeeledUSL",
-            "USLTactics",
-            "ManagerTactical",
-            "USLL1Review",
-            
-            # Podcasts & Shows
-            "USLRdio",
-            "TheUSLShow",
-            "TotalSoccerShow",
-            "11Yanks",
-            
-            # US Soccer Coverage
-            "USMNT",
-            "usmnonly",
-            "ProtagonistUSA",
-            "joeclowery",
-            
-            # Journalists & Analysts
-            "grahamruthven",
-            "jeffrueter",
-            "ByDougMcIntyre",
-            "BrianSciaretta",
-            "WillParchman",
-            
-            # Team accounts
-            "AkronCityFC",
-            "ChattanoogaFC",
-            "LexSporting",
-            "mplscitysc",
-            "dallastrinityfc",
-            "GainbridgeSL",
-            "atleticodallas",
-            "ForwardMSNFC",
-            
-            # Regional/League Coverage
-            "BigDSoccer",
-            "PrepSoccerTX",
-            "ESPNFC",
-            "MASLarena",
-            
-            # Youth/Academy
-            "LouCityAcademy",
-        ]
-    
-    try:
-        logger.info("🐦 Fetching from Twitter accounts...")
-        
-        bearer_token = os.getenv("TWITTER_BEARER_TOKEN")
-        if not bearer_token:
-            logger.warning("⚠ TWITTER_BEARER_TOKEN not set. Skipping Twitter data.")
-            return []
-        
-        tweets = []
-        headers = {"Authorization": f"Bearer {bearer_token}"}
-        
-        for handle in handles:
-            url = f"https://api.twitter.com/2/tweets/search/recent?query=from:{handle}"
-            params = {
-                "max_results": 10,
-                "tweet.fields": "created_at,public_metrics",
-                "expansions": "author_id",
-                "user.fields": "username"
-            }
-            
-            response = requests.get(url, headers=headers, params=params)
-            if response.status_code == 200:
-                tweets.extend(response.json().get("data", []))
-            else:
-                logger.warning(f"Failed to fetch tweets from {handle}: {response.status_code}")
-        
-        return tweets
-        
-    except Exception as e:
-        logger.error(f"Failed to fetch Twitter data: {e}")
+def fetch_rss_items(feed_urls: List[str], limit_per_feed: int = 4) -> List[Dict[str, str]]:
+    """Fetch recent headlines from RSS feeds."""
+    if not feed_urls or feedparser is None:
         return []
 
+    items: List[Dict[str, str]] = []
+    for url in feed_urls:
+        try:
+            logger.info(f"Fetching RSS feed: {url}")
+            parsed = feedparser.parse(url)
+            source_title = (parsed.feed.get("title") or url).strip()
+            for entry in parsed.entries[:limit_per_feed]:
+                title = (entry.get("title") or "").strip()
+                summary = (entry.get("summary") or "")[:240].strip()
+                if title:
+                    items.append(
+                        {
+                            "source": source_title,
+                            "title": title,
+                            "detail": summary,
+                        }
+                    )
+        except Exception as exc:
+            logger.warning(f"RSS fetch failed for {url}: {exc}")
 
-def fetch_news_feeds() -> List[Dict[str, Any]]:
-    """
-    Fetch recent news about USL.
-    
-    Can use NewsAPI or RSS feeds.
-    """
-    try:
-        logger.info("📰 Fetching news feeds...")
-        
-        # Example using NewsAPI
-        api_key = os.getenv("NEWS_API_KEY")
-        if not api_key:
-            logger.warning("⚠ NEWS_API_KEY not set. Skipping news.")
-            return []
-        
-        url = "https://newsapi.org/v2/everything"
-        params = {
-            "q": "USL Championship",
-            "sortBy": "publishedAt",
-            "language": "en",
-            "pageSize": 10,
-            "apiKey": api_key
-        }
-        
-        response = requests.get(url, params=params)
-        if response.status_code == 200:
-            articles = response.json().get("articles", [])
-            return articles[:5]  # Top 5 articles
-        
-        return []
-        
-    except Exception as e:
-        logger.error(f"Failed to fetch news: {e}")
+    return items
+
+
+def fetch_status_incidents(status_pages: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """Check Atlassian Statuspage JSON endpoints for active incidents or degradations."""
+    if not status_pages:
         return []
 
+    incidents: List[Dict[str, str]] = []
+    for page in status_pages:
+        name = page.get("name", "Vendor")
+        url = page.get("url")
+        if not url:
+            continue
+        try:
+            resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=8)
+            if resp.status_code != 200:
+                continue
+            payload = resp.json()
+            indicator = payload.get("status", {}).get("indicator", "none")
+            description = payload.get("status", {}).get("description", "")
+            active = payload.get("incidents", [])
+            if indicator != "none" or active:
+                incident_title = active[0].get("name", description) if active else description
+                incidents.append(
+                    {
+                        "source": f"status:{name}",
+                        "title": f"{name} outage/incident: {incident_title}",
+                        "detail": f"Status indicator: {indicator}. {description}".strip(),
+                    }
+                )
+        except Exception as exc:
+            logger.warning(f"Status check failed for {name}: {exc}")
 
-def consolidate_data() -> Dict[str, Any]:
+    return incidents
+
+
+def fetch_network_pain_points(
+    account_config: Dict[str, Any],
+    offline: bool = False,
+) -> Dict[str, Any]:
     """
-    Consolidate all data sources into a single structured object.
-    
-    This is the data foundation for the LLM and animation engine.
-    Includes USL domestic data + international World Cup tracking.
+    Aggregate daily pain points + strategic report context for one account.
+
+    Returns a dictionary ready for src/llm_formatter.py.
     """
-    from world_cup_tracker import fetch_international_data
-    
-    consolidated = {
-        "timestamp": datetime.now().isoformat(),
+    account_id = account_config["account_id"]
+    strategic_context = account_config.get("_strategic_context", {})
+
+    reddit_items: List[Dict[str, str]] = []
+    rss_items: List[Dict[str, str]] = []
+    status_items: List[Dict[str, str]] = []
+
+    if not offline:
+        status_items = fetch_status_incidents(account_config.get("status_pages", []))
+        reddit_items = fetch_subreddit_posts(account_config.get("subreddits", []))
+        rss_items = fetch_rss_items(account_config.get("rss_feeds", []))
+
+    used_fallback = False
+    if not (reddit_items or rss_items or status_items):
+        used_fallback = True
+        candidates = CURATED_FALLBACKS.get(account_id, CURATED_FALLBACKS["tier3_it"])
+        reddit_items = [random.choice(candidates)]
+        logger.info(f"Using curated offline pain point for {account_id}")
+
+    return {
+        "account_id": account_id,
+        "handle": account_config.get("handle", ""),
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "used_fallback": used_fallback,
         "sources": {
-            # Live API data
-            "api_sports": fetch_from_api_sports(),
-            
-            # Club eligibility & stadium data
-            "club_data": {
-                club: fetch_wikipedia_club_data(club)
-                for club in [
-                    "Sacramento Republic FC",
-                    "San Diego Loyal",
-                    "Chattanooga FC",
-                    "Detroit City FC",
-                    "Pittsburgh Riverhounds SC"
-                ]
-            },
-            
-            # Cultural sentiment
-            "reddit_sentiment": fetch_reddit_sentiment(),
-            
-            # News & updates
-            "rss_feeds": fetch_rss_feeds(),
-            
-            # Static context (World Cup base camps)
-            "world_cup_base_camps": load_base_camps(),
-            
-            # International play & transfers (NEW)
-            "international_data": fetch_international_data(),
-            
-            # Twitter/X feeds (from previous implementation)
-            "twitter": fetch_from_twitter_accounts(),
-        }
+            "status_incidents": status_items,
+            "reddit": reddit_items,
+            "rss": rss_items,
+        },
+        "strategic_context": strategic_context,
     }
-    return consolidated
 
 
+def select_featured_pain_point(data: Dict[str, Any]) -> Dict[str, str]:
+    """Prioritize active outages, then Reddit complaints, then RSS headlines."""
+    sources = data.get("sources", {})
+    for key in ("status_incidents", "reddit", "rss"):
+        bucket = sources.get(key) or []
+        if bucket:
+            return bucket[0] if key == "status_incidents" else random.choice(bucket)
+    return {
+        "source": "curated_fallback",
+        "title": "IT ticket marked urgent: keyboard stopped working after coffee spill",
+        "detail": "",
+    }
+
+
+# Legacy alias kept so older scripts fail loudly with clear migration note if invoked
 def fetch_usl_data() -> Dict[str, Any]:
-    """
-    Main entry point: fetch all USL data.
-    
-    Returns a consolidated dictionary with all available data.
-    """
-    logger.info("🔄 Starting data aggregation...")
-    
-    data = consolidate_data()
-    
-    logger.info(f"✓ Data aggregation complete. Sources processed: {len(data['sources'])}")
-    
-    return data
+    """Deprecated legacy entry point from UnfranchisedFC."""
+    logger.warning("fetch_usl_data() is deprecated; returning tier3_it fallback data.")
+    return {
+        "account_id": "tier3_it",
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "used_fallback": True,
+        "sources": {"status_incidents": [], "reddit": CURATED_FALLBACKS["tier3_it"][:1], "rss": []},
+        "strategic_context": {},
+    }

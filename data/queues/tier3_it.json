@@ -1,0 +1,29 @@
+[
+  {
+    "id": "t3-001",
+    "hook": "User: 'I already restarted my laptop three times before opening this ticket.'",
+    "punchline": "Task Manager uptime: 47 days, 14 hours, 22 minutes.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-002",
+    "hook": "Ticket priority: CRITICAL / P1 / ENTIRE DEPARTMENT DOWN.",
+    "punchline": "Resolution notes: plugged the wireless mouse USB receiver back in.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-003",
+    "hook": "Spent six months rolling out mandatory hardware MFA to eliminate weak passwords.",
+    "punchline": "Just spotted Accounting's PIN on a neon sticky note taped under the monitor.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  }
+]

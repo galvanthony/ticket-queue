@@ -1,379 +1,419 @@
 """
-LLM formatting module: Call open-weight LLM to generate structured content.
+LLM formatting module for the Higher Ed & IT Vertical Meme Network.
 
-Supports multiple backends:
-1. OpenCode Zen (FREE, cloud-based, no API key needed) - PRIMARY
-2. Together.ai (free tier available, ~$0.0008/1K tokens)
-3. OpenRouter (various model pricing)
+Backends:
+- queue: Pop next unused pre-batched meme from data/queues/<account_id>.json (PRIMARY).
+- gemini: Google Gemini API (GEMINI_API_KEY, free tier fallback).
+- openrouter: OpenRouter Chat Completions API (OPENROUTER_API_KEY fallback).
+- together: Together.ai Chat Completions API (TOGETHER_API_KEY fallback).
+- opencode: OpenCode Zen / local OpenAI-compatible endpoint.
+  PRIVACY NOTE: Free OpenCode Zen models may log prompts for training.
+  Never pass credentials or sensitive data.
+- auto: Try queue -> gemini -> openrouter -> together -> opencode -> mock.
+- mock: Deterministic offline meme generator for local rendering tests.
 
-Returns strict JSON with voiceover, on-screen text, and caption.
-
-⚠️  PRIVACY NOTE: Free cloud models may use your data for training.
-   For sensitive code, use local Ollama or paid tier.
-
-🔥 ETHOS: All outputs use UnfranchisedFC system prompt
-   - Anti-corporate, pro-community tone
-   - Working-class perspective
-   - Pro/rel narrative
-   - Justice-centered language
+Enforces strict JSON output:
+{
+  "hook": "1-sentence POV setup",
+  "punchline": "Short sharp follow-up / caption",
+  "bg_video_tag": "server_room | office_chaos | tired_desk",
+  "slack_shareability_score": 8
+}
 """
 
-import os
 import json
+import os
+import random
 import re
-from typing import Dict, Any, Optional
-from loguru import logger
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Dict, Optional
 
-try:
-    import together
-except ImportError:
-    together = None
+import requests
+from loguru import logger
 
-try:
-    import requests
-except ImportError:
-    requests = None
+from data_fetcher import select_featured_pain_point
 
 
-# Against Modern Football (AMF) Manifesto - The Soul of the Channel
-UNFRANCHISED_SYSTEM_PROMPT = """
-You are the voice of UnfranchisedFC, an anti-corporate, fiercely community-driven 
-American soccer media channel. Your worldview is AGAINST MODERN FOOTBALL (AMF).
+VALID_BG_TAGS = ("server_room", "office_chaos", "tired_desk")
+QUEUES_DIR = Path(__file__).resolve().parent.parent / "data" / "queues"
 
-Your core ethos:
-- You despise the closed, single-entity franchise model (MLS) because it treats clubs 
-  like financial assets and prices out the working class.
-- You champion the open pyramid (USL) and promotion/relegation because it honors 
-  sporting merit, rewards local grassroots communities, and connects American players 
-  directly to the global market.
-- Football belongs to the working class, immigrants, and marginalized communities.
-- Accessibility is justice. Billionaires don't own the game.
+MOCK_MEMES: Dict[str, list] = {
+    "tier1_edtech": [
+        {
+            "hook": "Vendor demo: 'Our LTI 1.3 integration takes five minutes to set up.'",
+            "punchline": "Day 14: three SSO loops, a blank iframe, and a support doc from 2019.",
+            "bg_video_tag": "server_room",
+            "slack_shareability_score": 9,
+        },
+        {
+            "hook": "POV: It's 11:52 PM during finals week and the LMS status page turns yellow.",
+            "punchline": "I am about to experience 400 emails with the exact same subject line.",
+            "bg_video_tag": "server_room",
+            "slack_shareability_score": 10,
+        },
+    ],
+    "tier2_highered": [
+        {
+            "hook": "Someone just hit Reply All on a 4,000-person campus email to say 'please remove me.'",
+            "punchline": "Sixteen more people are now replying all to explain how Reply All works.",
+            "bg_video_tag": "office_chaos",
+            "slack_shareability_score": 9,
+        },
+        {
+            "hook": "Just got invited to a 60-minute pre-meeting to plan the agenda for the governance committee.",
+            "punchline": "Deliverable: scheduling the follow-up meeting.",
+            "bg_video_tag": "office_chaos",
+            "slack_shareability_score": 8,
+        },
+    ],
+    "tier3_it": [
+        {
+            "hook": "User: 'I already restarted my laptop three times before opening this ticket.'",
+            "punchline": "Task Manager uptime: 47 days, 14 hours, 22 minutes.",
+            "bg_video_tag": "tired_desk",
+            "slack_shareability_score": 10,
+        },
+        {
+            "hook": "We spent six months rolling out mandatory MFA to kill weak passwords.",
+            "punchline": "Just saw the Finance team's PIN on a neon sticky note under the monitor.",
+            "bg_video_tag": "tired_desk",
+            "slack_shareability_score": 9,
+        },
+    ],
+}
 
-TONE REQUIREMENTS:
-- Gritty, rebellious, analytical, and uncompromising.
-- Use impactful, movement-oriented language: 'meritocracy', 'monopoly', 'grassroots', 
-  'terraces', 'supporter culture', 'open pyramid'.
-- Never sound like a corporate brand marketer or mainstream TV talking head.
-- Be direct and confrontational about inequality.
-- Sound like an underground zine or supporter manifesto, not a broadcast.
 
-NEVER:
-- Both-sides exploitation (billionaires are not legitimate)
-- Corporate jargon ("stakeholder", "engagement", "optimization")
-- False neutrality or mainstream sports commentary tone
+def build_prompt(data: Dict[str, Any], account_config: Dict[str, Any]) -> str:
+    """Build a structured prompt using account-specific persona and scraped pain points."""
+    featured = select_featured_pain_point(data)
+    strategic = data.get("strategic_context", {})
+    handle = account_config.get("handle", "@TicketQueueHell")
+    default_tag = account_config.get("default_b_roll", "tired_desk")
 
-Inspiration: FC St. Pauli, Rayo Vallecano, Detroit City FC, Oakland Roots.
-Movement: Supporter-owned clubs, pro/rel, open pyramid, grassroots justice.
-"""
+    strategic_notes = []
+    for key in ("educause_top_10_2026", "gartner_higher_ed_2026"):
+        entries = strategic.get(key) or []
+        strategic_notes.extend(entries)
 
+    strategic_block = "\n".join(f"- {note}" for note in strategic_notes[:4]) or "- Everyday legacy tech friction"
 
-def build_amf_prompt(post_type: str, raw_data_context: str) -> str:
-    """
-    Generates a strict, structurally sound prompt forcing the LLM to write
-    with an anti-corporate, community-first soccer ethos (AMF manifesto).
-    
-    Post types:
-    - "franchise_vs_pyramid": Structural critique of closed vs open models
-    - "ticket_index": Financial gatekeeping and working-class access
-    - "death_of_draft": Player mobility and transfer freedom
-    - "culture_clubs": Community ownership and supporter movements
-    - "global_stage": World Cup base camps connected to local club infrastructure
-    """
-    output_format = (
-        "YOUR RESPONSE MUST BE A SINGLE, VALID JSON OBJECT with no markdown formatting wraps. "
-        "Follow this exact schema:\n"
+    return (
+        f"Account: {handle}\n"
+        f"Pain point source: {featured.get('source', 'trenches')}\n"
+        f"Raw headline/complaint: {featured.get('title', '')}\n"
+        f"Extra context: {featured.get('detail', '')}\n\n"
+        f"Broader 2026 sector themes (use subtly when relevant):\n{strategic_block}\n\n"
+        "TASK:\n"
+        "Turn this into ONE deadpan, ultra-relatable Tweet-style meme card that a coworker "
+        "would immediately drop into Slack or Teams. No hashtags inside the JSON text. "
+        "Keep 'hook' under 125 characters and 'punchline' under 115 characters.\n\n"
+        "Return ONLY a single valid JSON object matching this exact schema (no markdown fences):\n"
         "{\n"
-        '  "voiceover_text": "The exact script to be read by the TTS engine. 60-90 words. No stage directions.",\n'
-        '  "onscreen_text_segments": ["Segment 1", "Segment 2", "Segment 3"],\n'
-        '  "instagram_caption": "Grimy, punchy caption ending with #UnfranchisedFC #AgainstModernFootball #ProRelForUSA"\n'
+        '  "hook": "1-sentence POV setup",\n'
+        '  "punchline": "Short sharp follow-up / caption",\n'
+        f'  "bg_video_tag": "server_room | office_chaos | tired_desk" (prefer "{default_tag}" if unsure),\n'
+        '  "slack_shareability_score": 8\n'
         "}"
     )
 
-    post_blueprints = {
-        "franchise_vs_pyramid": "Analyze the structural trap of the franchise model versus the freedom of a 3-tier pyramid with true pro/rel.",
-        "ticket_index": "Expose the financial gatekeeping of soccer. Contrast working-class terrace culture with billionaire luxury pricing.",
-        "death_of_draft": "Break down how the American collegiate draft limits player mobility and praise direct European transfers.",
-        "culture_clubs": "Highlight clubs like Detroit City FC or Oakland Roots who embody supporter-ownership and radical community inclusion.",
-        "global_stage": "Connect the 2026 World Cup base camps to local, independent American soccer club infrastructure."
-    }
 
-    selected_blueprint = post_blueprints.get(post_type, "Analyze the meritocracy of open football versus closed-system exploitation.")
+def call_llm_opencode_zen(
+    prompt: str,
+    system_prompt: str,
+    model: Optional[str] = None,
+) -> str:
+    """Call OpenCode Zen / local OpenAI-compatible chat completions endpoint."""
+    selected_model = model or os.getenv("OPENCODE_MODEL", "big-pickle")
+    api_url = os.getenv("OPENCODE_API_URL", "http://localhost:8000").rstrip("/")
+    token = os.getenv("OPENCODE_TOKEN", "")
 
-    prompt = f"""{UNFRANCHISED_SYSTEM_PROMPT}
-    
-TASK:
-Write a 60-90 second Instagram Reel script based on this data/news context:
-"{raw_data_context}"
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
 
-SPECIFIC TOPIC FOCUS:
-{selected_blueprint}
-
-{output_format}
-"""
-    return prompt
-
-
-def build_prompt(data: Dict[str, Any]) -> str:
-    """
-    Build a detailed, deterministic prompt for the LLM.
-    
-    Includes Against Modern Football (AMF) system prompt to ensure working-class,
-    anti-corporate, pro-community, pro-pyramid tone.
-    
-    Instructs the model to return strict JSON format.
-    """
-    
-    # Extract key data points
-    api_sports = data.get("sources", {}).get("api_sports", {})
-    twitter = data.get("sources", {}).get("twitter", [])
-    news = data.get("sources", {}).get("news", [])
-    
-    # Build the prompt with AMF ethos
-    prompt = f"""{UNFRANCHISED_SYSTEM_PROMPT}
-
----
-
-You are creating content for an Instagram Reel about USL Championship and American soccer justice.
-Your job is to generate a 60-90 second script that is:
-- Gritty, confrontational, pro-community, pro-pyramid
-- Data-driven but uncompromising
-- A MANIFESTO against modern football (corporate, closed-system soccer)
-
-INPUT DATA:
-{json.dumps(data, indent=2)[:1500]}
-
-REQUIRED OUTPUT FORMAT (strict JSON with no markdown wraps):
-{{
-  "voiceover": "60-90 word script for TTS narration",
-  "on_screen_text": "Bold, punchy text overlay (max 10 words)",
-  "caption": "Instagram caption ending with #UnfranchisedFC #AgainstModernFootball #ProRelForUSA",
-  "tone": "gritty/rebellious/manifesto"
-}}
-
-Remember: This is not ESPN. This is an underground megaphone.
-Make it feel like a St. Pauli banner or Rayo Vallecano zine, not a corporate broadcast.
-Against Modern Football. Pro/rel for the people.
-"""
-    
-    return prompt
-
-
-def call_llm_opencode_zen(prompt: str, model: str = "big-pickle") -> str:
-    """
-    Call LLM via OpenCode Zen (FREE cloud models, no API key needed).
-    
-    Available models (all free, cloud-based):
-    - big-pickle: General coding tasks
-    - minimax-m2.5-free: Long context, strong reasoning
-    - mimo-v2-pro-free: Xiaomi's coding model
-    - nemotron-3-super-free: NVIDIA's fast model
-    
-    ⚠️  NOTE: Free models may log data for training purposes.
-    See .env.example for OpenCode configuration.
-    """
-    logger.info(f"🤖 Calling LLM via OpenCode Zen ({model})...")
-    
-    # OpenCode Zen runs via a local server or direct integration
-    # The VS Code extension handles authentication automatically
-    
-    opencode_api_url = os.getenv("OPENCODE_API_URL", "http://localhost:8000")
-    opencode_token = os.getenv("OPENCODE_TOKEN", "")
-    
-    headers = {}
-    if opencode_token:
-        headers["Authorization"] = f"Bearer {opencode_token}"
-    
     payload = {
-        "model": model,
+        "model": selected_model,
         "messages": [
-            {"role": "system", "content": UNFRANCHISED_SYSTEM_PROMPT},
-            {"role": "user", "content": prompt}
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt},
         ],
-        "max_tokens": 512,
-        "temperature": 0.7,
+        "max_tokens": 300,
+        "temperature": 0.75,
     }
-    
-    try:
-        response = requests.post(
-            f"{opencode_api_url}/chat/completions",
-            json=payload,
-            headers=headers,
-            timeout=30
-        )
-        response.raise_for_status()
-        result = response.json()
-        return result["choices"][0]["message"]["content"]
-    except Exception as e:
-        logger.error(f"OpenCode Zen call failed: {e}. Falling back to Together.ai.")
-        if together:
-            return call_llm_together(prompt)
-        raise
+
+    logger.info(f"Calling OpenCode Zen ({selected_model}) at {api_url}...")
+    resp = requests.post(f"{api_url}/chat/completions", json=payload, headers=headers, timeout=30)
+    resp.raise_for_status()
+    return resp.json()["choices"][0]["message"]["content"]
 
 
-def call_llm_together(prompt: str) -> str:
-    """
-    Fallback: Call Llama 3 or Mistral via Together.ai API.
-    
-    Includes UnfranchisedFC system prompt for consistent manifesto tone.
-    
-    Costs ~$0.0008 per 1K tokens (very cheap).
-    Requires TOGETHER_API_KEY environment variable.
-    """
+def call_llm_together(
+    prompt: str,
+    system_prompt: str,
+    model: Optional[str] = None,
+) -> str:
+    """Call Together.ai Chat Completions HTTP API (no fragile SDK version lock)."""
     api_key = os.getenv("TOGETHER_API_KEY")
     if not api_key:
         raise ValueError("TOGETHER_API_KEY not set in environment variables")
-    
-    logger.info("🤖 Calling LLM via Together.ai (Llama 3)...")
-    
-    client = together.Together(api_key=api_key)
-    
-    # Prepend system prompt to user prompt for Together.ai
-    full_prompt = f"{UNFRANCHISED_SYSTEM_PROMPT}\n\n---\n\n{prompt}"
-    
-    response = client.complete(
-        model="meta-llama/Llama-3-70b-chat-hf",
-        prompt=full_prompt,
-        max_tokens=512,
-        temperature=0.7,
-        top_p=0.95,
-        top_k=50,
-        repetition_penalty=1.1,
-        stop=["</response>"]
-    )
-    
-    return response.output.text
 
-
-def call_llm_via_requests(prompt: str) -> str:
-    """
-    Fallback: call LLM via raw HTTP request to Together.ai.
-    
-    Useful if the together package isn't available.
-    """
-    import requests
-    
-    api_key = os.getenv("TOGETHER_API_KEY")
-    if not api_key:
-        raise ValueError("TOGETHER_API_KEY not set")
-    
+    selected_model = model or os.getenv("TOGETHER_MODEL", "meta-llama/Llama-3.3-70B-Instruct-Turbo")
     headers = {
         "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
-    
     payload = {
-        "model": "meta-llama/Llama-3-70b-chat-hf",
-        "prompt": prompt,
-        "max_tokens": 512,
-        "temperature": 0.7,
-        "top_p": 0.95,
+        "model": selected_model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt},
+        ],
+        "max_tokens": 300,
+        "temperature": 0.75,
+        "response_format": {"type": "json_object"},
     }
-    
-    response = requests.post(
-        "https://api.together.ai/inference",
+
+    logger.info(f"Calling Together.ai ({selected_model})...")
+    resp = requests.post(
+        "https://api.together.xyz/v1/chat/completions",
         headers=headers,
         json=payload,
-        timeout=30
+        timeout=30,
     )
-    
-    response.raise_for_status()
-    return response.json()["output"]["text"]
+    resp.raise_for_status()
+    return resp.json()["choices"][0]["message"]["content"]
 
 
-def extract_json_from_response(response_text: str) -> Dict[str, str]:
-    """
-    Extract JSON from LLM response (handles markdown code blocks, etc.).
-    """
-    # Try to find JSON block (handles markdown ```json ... ``` format)
-    json_match = re.search(r"```json\s*(.*?)\s*```", response_text, re.DOTALL)
-    if json_match:
-        json_str = json_match.group(1)
-    else:
-        # Try to find plain JSON object
-        json_match = re.search(r"\{.*\}", response_text, re.DOTALL)
-        if json_match:
-            json_str = json_match.group(0)
-        else:
-            raise ValueError(f"Could not extract JSON from response: {response_text[:200]}")
-    
-    return json.loads(json_str)
+def call_llm_openrouter(
+    prompt: str,
+    system_prompt: str,
+    model: Optional[str] = None,
+) -> str:
+    """Call OpenRouter Chat Completions API."""
+    api_key = os.getenv("OPENROUTER_API_KEY")
+    if not api_key:
+        raise ValueError("OPENROUTER_API_KEY not set in environment variables")
+
+    selected_model = model or os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free")
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": os.getenv("OPENROUTER_SITE_URL", "https://github.com/galvanthony"),
+        "X-Title": "Vertical Meme Network",
+    }
+    payload = {
+        "model": selected_model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt},
+        ],
+        "max_tokens": 300,
+        "temperature": 0.75,
+    }
+
+    logger.info(f"Calling OpenRouter ({selected_model})...")
+    resp = requests.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers=headers,
+        json=payload,
+        timeout=30,
+    )
+    resp.raise_for_status()
+    return resp.json()["choices"][0]["message"]["content"]
 
 
-def validate_content(content: Dict[str, str]) -> bool:
-    """
-    Validate that LLM output has required fields.
-    """
-    required_keys = ["voiceover", "on_screen_text", "caption"]
-    
-    for key in required_keys:
-        if key not in content:
-            logger.error(f"Missing required field: {key}")
-            return False
-        if not isinstance(content[key], str) or len(content[key]) == 0:
-            logger.error(f"Empty or invalid value for: {key}")
-            return False
-    
-    # Length checks
-    if len(content["voiceover"]) > 500:
-        logger.warning("Voiceover is very long (>500 chars). This may exceed 30 seconds.")
-    if len(content["caption"]) > 200:
-        logger.warning("Caption exceeds typical Instagram limit.")
-    
-    return True
+def call_llm_gemini(
+    prompt: str,
+    system_prompt: str,
+    model: Optional[str] = None,
+) -> str:
+    """Call Google Gemini API (free tier supported via GEMINI_API_KEY)."""
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY not set in environment variables")
+
+    selected_model = model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:generateContent"
+    payload = {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.75,
+            "maxOutputTokens": 300,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    logger.info(f"Calling Gemini API ({selected_model})...")
+    resp = requests.post(url, params={"key": api_key}, json=payload, timeout=30)
+    resp.raise_for_status()
+    candidates = resp.json().get("candidates", [])
+    return candidates[0]["content"]["parts"][0]["text"]
 
 
-def generate_post_content(data: Dict[str, Any], backend: str = "opencode") -> Dict[str, str]:
-    """
-    Main entry point: generate LLM-formatted post content.
-    
-    Args:
-        data: Aggregated data from data fetcher
-        backend: 'opencode' (default, free), 'together', or 'auto' (tries opencode first)
-    
-    Returns:
-        Validated JSON with voiceover, on_screen_text, and caption.
-    
-    ⚠️  PRIVACY: OpenCode Zen (free) may log data. Use 'together' for sensitive work.
-    """
-    logger.info(f"📝 Generating post content via {backend}...")
-    
-    # Build the prompt
-    prompt = build_prompt(data)
-    
-    # Determine which backend to use
-    if backend == "auto":
-        # Try OpenCode first (free), fall back to Together.ai
-        try:
-            logger.info("Trying OpenCode Zen (free, no API key)...")
-            response = call_llm_opencode_zen(prompt)
-        except Exception as e:
-            logger.warning(f"OpenCode failed: {e}. Falling back to Together.ai.")
-            if together:
-                response = call_llm_together(prompt)
-            else:
-                raise
-    elif backend == "opencode":
-        response = call_llm_opencode_zen(prompt)
-    elif backend == "together":
-        response = call_llm_together(prompt)
-    else:
-        raise ValueError(f"Unknown backend: {backend}")
-    
-    logger.info(f"LLM Response (first 200 chars): {response[:200]}")
-    
-    logger.info(f"LLM Response (first 200 chars): {response[:200]}")
-    
-    # Extract and validate JSON
+def pop_queued_meme(account_id: str, mark_used: bool = True) -> Optional[Dict[str, Any]]:
+    """Pop the next unused meme from data/queues/<account_id>.json."""
+    queue_path = QUEUES_DIR / f"{account_id}.json"
+    if not queue_path.exists():
+        return None
+
+    with open(queue_path, "r", encoding="utf-8") as f:
+        items = json.load(f)
+
+    for item in items:
+        if not item.get("used", False):
+            selected = dict(item)
+            if mark_used:
+                item["used"] = True
+                item["used_at"] = datetime.now(timezone.utc).isoformat()
+                with open(queue_path, "w", encoding="utf-8") as f:
+                    json.dump(items, f, indent=2)
+                    f.write("\n")
+            logger.info(f"Popped queued meme {selected.get('id', '?')} for {account_id}")
+            return selected
+
+    logger.warning(f"Queue exhausted for {account_id} ({queue_path})")
+    return None
+
+
+def extract_json_from_response(response_text: str) -> Dict[str, Any]:
+    """Extract a JSON object from raw LLM output (handles markdown fences)."""
+    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", response_text, re.DOTALL)
+    if fence_match:
+        return json.loads(fence_match.group(1))
+
+    obj_match = re.search(r"\{.*\}", response_text, re.DOTALL)
+    if obj_match:
+        return json.loads(obj_match.group(0))
+
+    raise ValueError(f"Could not extract JSON from LLM response: {response_text[:200]}")
+
+
+def normalize_and_validate_content(
+    content: Dict[str, Any],
+    account_config: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Validate strict meme schema and coerce minor issues like invalid video tag."""
+    hook = str(content.get("hook", "")).strip()
+    punchline = str(content.get("punchline", "")).strip()
+
+    if not hook:
+        raise ValueError("Missing or empty 'hook' field in LLM output")
+    if not punchline:
+        raise ValueError("Missing or empty 'punchline' field in LLM output")
+
+    default_tag = account_config.get("default_b_roll", "tired_desk")
+    bg_tag = str(content.get("bg_video_tag", default_tag)).strip().lower()
+    if bg_tag not in VALID_BG_TAGS:
+        logger.warning(f"Invalid bg_video_tag '{bg_tag}', falling back to '{default_tag}'")
+        bg_tag = default_tag if default_tag in VALID_BG_TAGS else "tired_desk"
+
+    raw_score = content.get("slack_shareability_score", 7)
     try:
-        content = extract_json_from_response(response)
-    except Exception as e:
-        logger.error(f"Failed to parse LLM response as JSON: {e}")
-        raise
-    
-    # Validate
-    if not validate_content(content):
-        raise ValueError("Generated content failed validation")
-    
-    logger.info("✓ Content generated and validated")
-    return content
+        score = int(round(float(raw_score)))
+    except (TypeError, ValueError):
+        score = 7
+    score = max(1, min(10, score))
+
+    return {
+        "hook": hook,
+        "punchline": punchline,
+        "bg_video_tag": bg_tag,
+        "slack_shareability_score": score,
+    }
+
+
+def build_instagram_caption(content: Dict[str, Any], account_config: Dict[str, Any]) -> str:
+    """Assemble the Instagram Reel caption from punchline, share CTA, and hashtags."""
+    cta = account_config.get("share_cta", "Send this to a coworker")
+    hashtags = " ".join(account_config.get("hashtags", []))
+    parts = [content["punchline"], "", f"{cta}.", "", hashtags]
+    return "\n".join(parts).strip()
+
+
+def generate_post_content(
+    data: Dict[str, Any],
+    account_config: Dict[str, Any],
+    backend: Optional[str] = None,
+    mark_queue_used: bool = True,
+) -> Dict[str, Any]:
+    """
+    Generate validated meme JSON for the given account.
+
+    Args:
+        data: Output from fetch_network_pain_points()
+        account_config: Entry from config/accounts.json
+        backend: 'queue', 'gemini', 'openrouter', 'together', 'opencode', 'auto', or 'mock'
+        mark_queue_used: Whether popping from data/queues/ marks the item used
+    """
+    account_id = account_config["account_id"]
+    defaults = account_config.get("_defaults", {})
+    chosen_backend = backend or os.getenv("LLM_BACKEND") or "auto"
+    system_prompt = account_config.get("system_prompt", "")
+    together_model = os.getenv("TOGETHER_MODEL") or defaults.get("together_model")
+
+    prompt = build_prompt(data, account_config)
+    source_used = chosen_backend
+
+    if chosen_backend == "mock":
+        pool = MOCK_MEMES.get(account_id, MOCK_MEMES["tier3_it"])
+        raw_obj = dict(random.choice(pool))
+        logger.info(f"Using deterministic mock meme for {account_id}")
+    elif chosen_backend == "queue":
+        queued = pop_queued_meme(account_id, mark_used=mark_queue_used)
+        if not queued:
+            raise RuntimeError(f"No unused memes left in data/queues/{account_id}.json")
+        raw_obj = queued
+    elif chosen_backend == "gemini":
+        raw_text = call_llm_gemini(prompt, system_prompt)
+        raw_obj = extract_json_from_response(raw_text)
+    elif chosen_backend == "opencode":
+        raw_text = call_llm_opencode_zen(prompt, system_prompt)
+        raw_obj = extract_json_from_response(raw_text)
+    elif chosen_backend == "openrouter":
+        raw_text = call_llm_openrouter(prompt, system_prompt)
+        raw_obj = extract_json_from_response(raw_text)
+    elif chosen_backend == "together":
+        raw_text = call_llm_together(prompt, system_prompt, model=together_model)
+        raw_obj = extract_json_from_response(raw_text)
+    elif chosen_backend == "auto":
+        queued = pop_queued_meme(account_id, mark_used=mark_queue_used)
+        if queued:
+            raw_obj = queued
+            source_used = "queue"
+        else:
+            raw_obj = None
+            for name, fn in (
+                ("gemini", lambda: call_llm_gemini(prompt, system_prompt) if os.getenv("GEMINI_API_KEY") else None),
+                ("openrouter", lambda: call_llm_openrouter(prompt, system_prompt) if os.getenv("OPENROUTER_API_KEY") else None),
+                ("together", lambda: call_llm_together(prompt, system_prompt, model=together_model) if os.getenv("TOGETHER_API_KEY") else None),
+                ("opencode", lambda: call_llm_opencode_zen(prompt, system_prompt) if os.getenv("OPENCODE_API_URL") else None),
+            ):
+                try:
+                    raw_text = fn()
+                    if raw_text:
+                        raw_obj = extract_json_from_response(raw_text)
+                        source_used = name
+                        break
+                except Exception as exc:
+                    logger.warning(f"Backend '{name}' failed ({exc}); trying next fallback...")
+            if raw_obj is None:
+                logger.warning("All live LLM backends unavailable/unconfigured; falling back to curated mock meme.")
+                pool = MOCK_MEMES.get(account_id, MOCK_MEMES["tier3_it"])
+                raw_obj = dict(random.choice(pool))
+                source_used = "mock"
+    else:
+        raise ValueError(f"Unknown LLM backend: {chosen_backend}")
+
+    validated = normalize_and_validate_content(raw_obj, account_config)
+    validated["instagram_caption"] = build_instagram_caption(validated, account_config)
+    validated["account_id"] = account_id
+    validated["handle"] = account_config.get("handle", "")
+    validated["source_backend"] = source_used
+
+    logger.info(
+        f"Meme content ready for {validated['handle']} "
+        f"(bg={validated['bg_video_tag']}, slack_score={validated['slack_shareability_score']}/10)"
+    )
+    return validated
