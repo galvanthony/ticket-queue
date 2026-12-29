@@ -36,7 +36,9 @@ from data_fetcher import select_featured_pain_point
 
 
 VALID_BG_TAGS = ("server_room", "office_chaos", "tired_desk")
-QUEUES_DIR = Path(__file__).resolve().parent.parent / "data" / "queues"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+QUEUES_DIR = REPO_ROOT / "data" / "queues"
+HISTORY_DIR = REPO_ROOT / "data" / "history"
 
 MOCK_MEMES: Dict[str, list] = {
     "tier1_edtech": [
@@ -84,10 +86,65 @@ MOCK_MEMES: Dict[str, list] = {
 }
 
 
+def load_recent_hooks(account_id: str, limit: int = 15) -> list:
+    """Collect recent hooks from history and used queue items to prevent premise recycling."""
+    hooks = []
+    history_path = HISTORY_DIR / f"{account_id}.json"
+    if history_path.exists():
+        try:
+            entries = json.loads(history_path.read_text(encoding="utf-8"))
+            hooks.extend(e.get("hook", "") for e in entries[-limit:] if e.get("hook"))
+        except Exception:
+            pass
+
+    queue_path = QUEUES_DIR / f"{account_id}.json"
+    if queue_path.exists():
+        try:
+            items = json.loads(queue_path.read_text(encoding="utf-8"))
+            hooks.extend(i.get("hook", "") for i in items if i.get("used") and i.get("hook"))
+        except Exception:
+            pass
+
+    # Deduplicate while preserving recency order
+    seen = set()
+    unique = []
+    for h in reversed(hooks):
+        if h and h not in seen:
+            seen.add(h)
+            unique.append(h)
+    return unique[:limit]
+
+
+def record_meme_history(account_id: str, content: Dict[str, Any], max_entries: int = 40) -> None:
+    """Persist a generated meme's hook/punchline to data/history/<account_id>.json."""
+    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    history_path = HISTORY_DIR / f"{account_id}.json"
+    entries = []
+    if history_path.exists():
+        try:
+            entries = json.loads(history_path.read_text(encoding="utf-8"))
+        except Exception:
+            entries = []
+
+    entries.append(
+        {
+            "hook": content.get("hook", ""),
+            "punchline": content.get("punchline", ""),
+            "source_backend": content.get("source_backend", ""),
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        }
+    )
+    entries = entries[-max_entries:]
+    with open(history_path, "w", encoding="utf-8") as f:
+        json.dump(entries, f, indent=2)
+        f.write("\n")
+
+
 def build_prompt(data: Dict[str, Any], account_config: Dict[str, Any]) -> str:
-    """Build a structured prompt using account-specific persona and scraped pain points."""
+    """Build a structured prompt using account-specific persona, pain points, and anti-repeat history."""
     featured = select_featured_pain_point(data)
     strategic = data.get("strategic_context", {})
+    account_id = account_config.get("account_id", "")
     handle = account_config.get("handle", "@TicketQueueHell")
     default_tag = account_config.get("default_b_roll", "tired_desk")
 
@@ -98,12 +155,23 @@ def build_prompt(data: Dict[str, Any], account_config: Dict[str, Any]) -> str:
 
     strategic_block = "\n".join(f"- {note}" for note in strategic_notes[:4]) or "- Everyday legacy tech friction"
 
+    recent_hooks = load_recent_hooks(account_id, limit=15)
+    avoid_block = ""
+    if recent_hooks:
+        bullets = "\n".join(f"- {h}" for h in recent_hooks)
+        avoid_block = (
+            "\n\nDO NOT REPEAT OR CLOSELY PARAPHRASE THESE RECENT JOKES/PREMISES "
+            "(pick a genuinely different scenario or twist):\n"
+            f"{bullets}"
+        )
+
     return (
         f"Account: {handle}\n"
         f"Pain point source: {featured.get('source', 'trenches')}\n"
         f"Raw headline/complaint: {featured.get('title', '')}\n"
         f"Extra context: {featured.get('detail', '')}\n\n"
-        f"Broader 2026 sector themes (use subtly when relevant):\n{strategic_block}\n\n"
+        f"Broader 2026 sector themes (use subtly when relevant):\n{strategic_block}"
+        f"{avoid_block}\n\n"
         "TASK:\n"
         "Turn this into ONE deadpan, ultra-relatable Tweet-style meme card that a coworker "
         "would immediately drop into Slack or Teams. No hashtags inside the JSON text. "

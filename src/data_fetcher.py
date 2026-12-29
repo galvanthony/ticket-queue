@@ -51,6 +51,31 @@ CURATED_FALLBACKS: Dict[str, List[Dict[str, str]]] = {
             "title": "Provost announces an 'AI Innovation Sandbox' with no budget, no pilot faculty, and a keynote slide deck",
             "detail": "Instructional design team silently opens a shared spreadsheet.",
         },
+        {
+            "source": "curated_fallback",
+            "title": "Accessibility team requires all course PDFs to be OCR-tagged instead of crooked 1998 photocopies",
+            "detail": "Faculty responds by uploading a PNG screenshot of the PDF.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Instructor publishes the quiz, unpublishes the module, and sets the unlock date to 2029",
+            "detail": "Then asks why zero students attempted the midterm.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Department spends $85k on a student engagement analytics tool",
+            "detail": "Total faculty logins all semester: 4 (three were instructional designers testing SSO).",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Faculty asks to copy their 2016 course shell untouched",
+            "detail": "Contains 19 dead Flash embeds, broken YouTube links, and a syllabus mentioning Skype.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "LMS maintenance window scheduled at 3:00 AM Sunday",
+            "detail": "Three urgent tickets arrive at 3:04 AM from someone grading in another time zone.",
+        },
     ],
     "tier2_highered": [
         {
@@ -68,6 +93,31 @@ CURATED_FALLBACKS: Dict[str, List[Dict[str, str]]] = {
             "title": "University spent $400k on an executive retention dashboard",
             "detail": "Leadership still makes decisions based on one anecdote from a donor dinner.",
         },
+        {
+            "source": "curated_fallback",
+            "title": "Mandatory policy rollout emailed at 4:58 PM on Friday",
+            "detail": "Effective Monday 8:00 AM. Office closed until Tuesday.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Fiscal year-end budget memo: 'Spend every remaining dollar by Thursday or lose it'",
+            "detail": "Followed by surprise that every department ordered ergonomic chairs.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "HR sends a 14-paragraph email about preventing campus burnout",
+            "detail": "Immediately followed by three mandatory compliance trainings due Friday.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Data governance committee spends 4 hours debating 'enrolled' vs 'active'",
+            "detail": "Outcome: form a subcommittee to define 'student.'",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Spent 45 minutes writing a bulleted email with 3 clear questions",
+            "detail": "Reply 6 hours later: 'Sounds good!'",
+        },
     ],
     "tier3_it": [
         {
@@ -84,6 +134,31 @@ CURATED_FALLBACKS: Dict[str, List[Dict[str, str]]] = {
             "source": "curated_fallback",
             "title": "Company rolls out mandatory hardware MFA to eliminate weak passwords",
             "detail": "Spotted a Post-it note taped to the monitor in Accounting with the PIN.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Core payroll runs on a 2004 Windows server under a desk in Facilities",
+            "detail": "Laminated sign: 'DO NOT UNPLUG — NOBODY KNOWS THE PASSWORD.'",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "New hire onboarding ticket submitted at 8:55 AM for a 9:00 AM start",
+            "detail": "Needs laptop, 4 SaaS licenses, VPN, and badge access with zero approvals.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "User closes the exact error popup before calling helpdesk",
+            "detail": "Says 'it looked unimportant' while asking why the app won't open.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Developer pushes 'one tiny DNS change' at 4:47 PM Friday before holiday change freeze",
+            "detail": "Immediately logs off for the weekend.",
+        },
+        {
+            "source": "curated_fallback",
+            "title": "Legacy sysadmin documentation left behind in 2018",
+            "detail": "A single file named README_FINAL_v2.txt that says 'ask Dave.'",
         },
     ],
 }

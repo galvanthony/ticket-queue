@@ -26,7 +26,7 @@ if str(REPO_ROOT / "src") not in sys.path:
 
 from config.account_loader import get_account_config, list_account_ids
 from data_fetcher import fetch_network_pain_points
-from llm_formatter import generate_post_content
+from llm_formatter import generate_post_content, record_meme_history
 from media_generator import render_tweet_reel
 from publisher import publish_reel
 
@@ -74,13 +74,15 @@ def run_for_account(
         raw_data = fetch_network_pain_points(account_config, offline=offline)
         save_json(run_meta_dir / "raw_data.json", raw_data)
 
-        # Stage 2: Format into strict meme JSON (only mark queue used on live non-dry runs)
+        # Stage 2: Format into strict meme JSON (only mark queue/history used on live non-dry runs)
         content = generate_post_content(
             raw_data,
             account_config,
             backend=selected_backend,
             mark_queue_used=not is_dry,
         )
+        if not is_dry:
+            record_meme_history(account_id, content)
         save_json(run_meta_dir / "meme_content.json", content)
         logger.info(f"Hook: {content['hook']}")
         logger.info(f"Punchline: {content['punchline']}")
