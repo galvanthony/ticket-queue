@@ -25,5 +25,113 @@
     "slack_shareability_score": 9,
     "used": false,
     "used_at": null
+  },
+  {
+    "id": "t1-004",
+    "hook": "Provost launches an 'AI Innovation Sandbox' with a keynote deck and zero budget.",
+    "punchline": "Instructional design quietly opens a shared spreadsheet to track the fallout.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-005",
+    "hook": "Professor: 'I don't use the LMS, I just email my students 400-MB PowerPoints.'",
+    "punchline": "Also asks why 30 students didn't see the deadline change sent from their personal Gmail.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-006",
+    "hook": "Every EdTech vendor pitch in 2026 starts with 'We added an AI co-pilot.'",
+    "punchline": "Sir, the export-to-CSV button still times out at 200 rows.",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-007",
+    "hook": "Ticket: 'URGENT — my course disappeared right before class!'",
+    "punchline": "They were looking at the Fall 2024 term filter.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-008",
+    "hook": "Faculty: 'Can you copy my 2016 course shell? Don't change anything.'",
+    "punchline": "Inside: 19 broken Flash embeds, a dead YouTube link, and a syllabus referencing Skype.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-009",
+    "hook": "Accessibility audit: 'All course PDFs must be OCR-readable and properly tagged.'",
+    "punchline": "Attached: a crooked 1998 textbook photocopy scanned at 45 degrees in dark mode.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-010",
+    "hook": "Vendor status page: 'All systems operational.'",
+    "punchline": "Meanwhile, 1,200 students are staring at a spinning white circle.",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-011",
+    "hook": "Department buys a shiny new engagement analytics tool for $85k a year.",
+    "punchline": "Total faculty logins this semester: 4 (three of them were IT testing SSO).",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-012",
+    "hook": "Instructor: 'Why didn't students submit the quiz? I published it!'",
+    "punchline": "They published the quiz, unpublished the module, and set the unlock date to 2029.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-013",
+    "hook": "POV: You're an instructional designer asked to 'make a quick 10-minute module' by Friday.",
+    "punchline": "The 'source material' is a 94-slide deck with zero speaker notes.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-014",
+    "hook": "Academic Tech scheduled a 2-hour maintenance window at 3:00 AM on Sunday.",
+    "punchline": "At 3:04 AM, three tickets arrive from faculty grading in a cafe in Lisbon.",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 8,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t1-015",
+    "hook": "New LTI tool promises 'seamless grade passback' with our SIS.",
+    "punchline": "Nothing says seamless like exporting a CSV and manually fixing leading zeros.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
   }
 ]

@@ -25,5 +25,113 @@
     "slack_shareability_score": 8,
     "used": false,
     "used_at": null
+  },
+  {
+    "id": "t2-004",
+    "hook": "Nothing says 'we value work-life balance' like a mandatory policy rollout sent at 4:58 PM Friday.",
+    "punchline": "Effective Monday at 8:00 AM. No questions will be answered until Tuesday.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-005",
+    "hook": "Just formed a new task force to figure out why our existing committees aren't moving fast enough.",
+    "punchline": "We meet biweekly until 2028 to draft the charter.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-006",
+    "hook": "Subject: 'Friendly Reminder (3rd Request)' — attached: a form due 11 days ago.",
+    "punchline": "Opening line: 'Just circling back to keep this at the top of your inbox!'",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-007",
+    "hook": "Budget office: 'Spend every remaining dollar by 5 PM Thursday or lose it forever.'",
+    "punchline": "Also Budget office: 'Why did everyone suddenly order $14,000 of ergonomic chairs?'",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-008",
+    "hook": "Campus announcement: 'We are streamlining our approval workflow!'",
+    "punchline": "Translation: we added two new PDF forms and a Vice Provost signature.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-009",
+    "hook": "POV: You spent 45 minutes writing a clear, bulleted email with 3 specific questions.",
+    "punchline": "Reply received 6 hours later: 'Sounds good!'",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-010",
+    "hook": "Strategic Plan 2026–2031: 68 pages of bold vision statements.",
+    "punchline": "Meanwhile, the travel reimbursement portal only works in Internet Explorer.",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-011",
+    "hook": "Colleague: 'Do you have a quick second for a call? Easier than typing.'",
+    "punchline": "It is never a quick second. It is a 38-minute screen share.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-012",
+    "hook": "Meeting ends 12 minutes early and someone says 'I'll give everyone back some time.'",
+    "punchline": "Wait — no, someone just said 'Quick question before we hop off.'",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-013",
+    "hook": "Data Governance Committee spent 4 hours debating whether a student is 'enrolled' or 'active.'",
+    "punchline": "Conclusion: schedule a working group to define 'student.'",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 8,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-014",
+    "hook": "HR sends a 14-paragraph email about 'avoiding burnout this semester.'",
+    "punchline": "Followed immediately by three mandatory compliance trainings due Friday.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t2-015",
+    "hook": "Per my previous email, per my attachment, and per the handbook I linked twice:",
+    "punchline": "No, we do not have budget for that.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
   }
 ]

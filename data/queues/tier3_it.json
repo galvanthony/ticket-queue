@@ -25,5 +25,113 @@
     "slack_shareability_score": 9,
     "used": false,
     "used_at": null
+  },
+  {
+    "id": "t3-004",
+    "hook": "Core payroll runs on a 2004 Windows server sitting under a dusty desk in Facilities.",
+    "punchline": "There is a laminated sign taped to it: 'DO NOT UNPLUG — NOBODY KNOWS THE PASSWORD.'",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-005",
+    "hook": "User in Slack: 'Hey quick question, got a minute?' (no context, no ticket number).",
+    "punchline": "Three hours later, it's a full ERP migration request.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-006",
+    "hook": "Cybersecurity training: 'Never click suspicious links from unknown senders.'",
+    "punchline": "20 minutes later, VP clicks a phishing test titled 'Free Taco Bar Gift Card.'",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-007",
+    "hook": "Ticket description: 'It's not working. Please fix ASAP.'",
+    "punchline": "No screenshot. No error message. No mention of which app, building, or device.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-008",
+    "hook": "Printer has been offline for 6 minutes and someone already put an 'OUT OF ORDER' sign on it.",
+    "punchline": "They didn't open a ticket. They just left the sign for three weeks.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-009",
+    "hook": "New hire onboarding ticket submitted at 8:55 AM for a 9:00 AM start.",
+    "punchline": "Requested: laptop, 4 SaaS licenses, VPN, and badge access. Approved by nobody.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-010",
+    "hook": "Me: 'Can you read me the exact error code on your screen?'",
+    "punchline": "User: 'I already closed it, it looked unimportant.'",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-011",
+    "hook": "Documentation from the sysadmin who retired in 2018:",
+    "punchline": "A single Notepad file named `README_FINAL_v2.txt` containing 'ask Dave.'",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-012",
+    "hook": "User: 'I didn't change anything, it just broke by itself overnight.'",
+    "punchline": "Narrator: They installed three browser toolbars and unplugged the dock mid-BIOS update.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-013",
+    "hook": "IT change freeze starts Friday at 5 PM before the holiday break.",
+    "punchline": "Developer at 4:47 PM: 'Just pushing one tiny DNS change, shouldn't break anything.'",
+    "bg_video_tag": "server_room",
+    "slack_shareability_score": 10,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-014",
+    "hook": "Coffee pot in the server-room break area broke at 8:15 AM.",
+    "punchline": "Ticket queue resolution velocity dropped 84% within the hour.",
+    "bg_video_tag": "tired_desk",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
+  },
+  {
+    "id": "t3-015",
+    "hook": "We replaced the legacy ticket portal with a sleek new self-service AI chatbot.",
+    "punchline": "Every user immediately types 'agent' four times until it routes to our inbox.",
+    "bg_video_tag": "office_chaos",
+    "slack_shareability_score": 9,
+    "used": false,
+    "used_at": null
   }
 ]
