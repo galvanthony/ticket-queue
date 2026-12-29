@@ -195,7 +195,7 @@ def call_llm_openrouter(
     if not api_key:
         raise ValueError("OPENROUTER_API_KEY not set in environment variables")
 
-    selected_model = model or os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free")
+    selected_model = model or os.getenv("OPENROUTER_MODEL", "openrouter/free")
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -233,7 +233,7 @@ def call_llm_gemini(
     if not api_key:
         raise ValueError("GEMINI_API_KEY not set in environment variables")
 
-    selected_model = model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    selected_model = model or os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:generateContent"
     payload = {
         "system_instruction": {"parts": [{"text": system_prompt}]},
