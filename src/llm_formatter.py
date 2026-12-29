@@ -215,18 +215,29 @@ def call_llm_openrouter(
 
     logger.info(f"Calling OpenRouter ({selected_model})...")
     last_err = None
-    for attempt in range(1, 3):
+    candidates = [selected_model]
+    if selected_model != "nvidia/nemotron-3.5-super-vl:free":
+        candidates.append("nvidia/nemotron-3.5-super-vl:free")
+    if selected_model != "openrouter/free":
+        candidates.append("openrouter/free")
+
+    for attempt, candidate_model in enumerate(candidates, 1):
+        req_payload = dict(payload, model=candidate_model)
         resp = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
             headers=headers,
-            json=payload,
+            json=req_payload,
             timeout=30,
         )
+        if resp.status_code == 429 and attempt < len(candidates):
+            last_err = ValueError(f"OpenRouter 429 rate-limited on {candidate_model}")
+            logger.warning(str(last_err))
+            continue
         resp.raise_for_status()
         content = resp.json()["choices"][0]["message"].get("content")
         if content and content.strip():
             return content
-        last_err = ValueError(f"OpenRouter returned empty content for {selected_model} (attempt {attempt})")
+        last_err = ValueError(f"OpenRouter returned empty content for {candidate_model} (attempt {attempt})")
         logger.warning(str(last_err))
     raise last_err
 
