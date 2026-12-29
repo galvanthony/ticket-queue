@@ -208,7 +208,7 @@ def call_llm_openrouter(
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},
         ],
-        "max_tokens": 300,
+        "max_tokens": 1024,
         "temperature": 0.75,
     }
 
@@ -220,7 +220,10 @@ def call_llm_openrouter(
         timeout=30,
     )
     resp.raise_for_status()
-    return resp.json()["choices"][0]["message"]["content"]
+    content = resp.json()["choices"][0]["message"].get("content")
+    if not content:
+        raise ValueError(f"OpenRouter returned empty content for model {selected_model}")
+    return content
 
 
 def call_llm_gemini(
