@@ -240,7 +240,7 @@ def call_llm_gemini(
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.75,
-            "maxOutputTokens": 300,
+            "maxOutputTokens": 1024,
             "responseMimeType": "application/json",
         },
     }
