@@ -124,8 +124,8 @@ def call_llm_opencode_zen(
     model: Optional[str] = None,
 ) -> str:
     """Call OpenCode Zen / local OpenAI-compatible chat completions endpoint."""
-    selected_model = model or os.getenv("OPENCODE_MODEL", "big-pickle")
-    api_url = os.getenv("OPENCODE_API_URL", "http://localhost:8000").rstrip("/")
+    selected_model = model or os.getenv("OPENCODE_MODEL") or "big-pickle"
+    api_url = (os.getenv("OPENCODE_API_URL") or "http://localhost:8000").rstrip("/")
     token = os.getenv("OPENCODE_TOKEN", "")
 
     headers = {"Content-Type": "application/json"}
@@ -158,7 +158,7 @@ def call_llm_together(
     if not api_key:
         raise ValueError("TOGETHER_API_KEY not set in environment variables")
 
-    selected_model = model or os.getenv("TOGETHER_MODEL", "meta-llama/Llama-3.3-70B-Instruct-Turbo")
+    selected_model = model or os.getenv("TOGETHER_MODEL") or "meta-llama/Llama-3.3-70B-Instruct-Turbo"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -195,7 +195,7 @@ def call_llm_openrouter(
     if not api_key:
         raise ValueError("OPENROUTER_API_KEY not set in environment variables")
 
-    selected_model = model or os.getenv("OPENROUTER_MODEL", "openrouter/free")
+    selected_model = model or os.getenv("OPENROUTER_MODEL") or "openrouter/free"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -236,7 +236,7 @@ def call_llm_gemini(
     if not api_key:
         raise ValueError("GEMINI_API_KEY not set in environment variables")
 
-    selected_model = model or os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
+    selected_model = model or os.getenv("GEMINI_MODEL") or "gemini-3-flash-preview"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:generateContent"
     payload = {
         "system_instruction": {"parts": [{"text": system_prompt}]},
