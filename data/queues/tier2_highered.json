@@ -5,8 +5,8 @@
     "punchline": "Sixteen more people are now hitting Reply All to explain how Reply All works.",
     "bg_video_tag": "office_chaos",
     "slack_shareability_score": 9,
-    "used": false,
-    "used_at": null
+    "used": true,
+    "used_at": "2026-12-31T20:49:39.146614+00:00"
   },
   {
     "id": "t2-002",
@@ -46,7 +46,7 @@
   },
   {
     "id": "t2-006",
-    "hook": "Subject: 'Friendly Reminder (3rd Request)' — attached: a form due 11 days ago.",
+    "hook": "Subject: 'Friendly Reminder (3rd Request)' \u2014 attached: a form due 11 days ago.",
     "punchline": "Opening line: 'Just circling back to keep this at the top of your inbox!'",
     "bg_video_tag": "tired_desk",
     "slack_shareability_score": 10,
@@ -82,7 +82,7 @@
   },
   {
     "id": "t2-010",
-    "hook": "Strategic Plan 2026–2031: 68 pages of bold vision statements.",
+    "hook": "Strategic Plan 2026\u20132031: 68 pages of bold vision statements.",
     "punchline": "Meanwhile, the travel reimbursement portal only works in Internet Explorer.",
     "bg_video_tag": "server_room",
     "slack_shareability_score": 9,
@@ -101,7 +101,7 @@
   {
     "id": "t2-012",
     "hook": "Meeting ends 12 minutes early and someone says 'I'll give everyone back some time.'",
-    "punchline": "Wait — no, someone just said 'Quick question before we hop off.'",
+    "punchline": "Wait \u2014 no, someone just said 'Quick question before we hop off.'",
     "bg_video_tag": "office_chaos",
     "slack_shareability_score": 9,
     "used": false,
