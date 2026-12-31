@@ -5,8 +5,8 @@
     "punchline": "Task Manager uptime: 47 days, 14 hours, 22 minutes.",
     "bg_video_tag": "tired_desk",
     "slack_shareability_score": 10,
-    "used": false,
-    "used_at": null
+    "used": true,
+    "used_at": "2026-12-31T20:49:34.769361+00:00"
   },
   {
     "id": "t3-002",
@@ -29,7 +29,7 @@
   {
     "id": "t3-004",
     "hook": "Core payroll runs on a 2004 Windows server sitting under a dusty desk in Facilities.",
-    "punchline": "There is a laminated sign taped to it: 'DO NOT UNPLUG — NOBODY KNOWS THE PASSWORD.'",
+    "punchline": "There is a laminated sign taped to it: 'DO NOT UNPLUG \u2014 NOBODY KNOWS THE PASSWORD.'",
     "bg_video_tag": "server_room",
     "slack_shareability_score": 10,
     "used": false,
