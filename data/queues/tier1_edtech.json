@@ -5,8 +5,8 @@
     "punchline": "Week 3: three SSO redirect loops, a blank iframe, and a PDF guide from 2019.",
     "bg_video_tag": "server_room",
     "slack_shareability_score": 9,
-    "used": false,
-    "used_at": null
+    "used": true,
+    "used_at": "2026-12-31T20:49:36.332316+00:00"
   },
   {
     "id": "t1-002",
@@ -55,7 +55,7 @@
   },
   {
     "id": "t1-007",
-    "hook": "Ticket: 'URGENT — my course disappeared right before class!'",
+    "hook": "Ticket: 'URGENT \u2014 my course disappeared right before class!'",
     "punchline": "They were looking at the Fall 2024 term filter.",
     "bg_video_tag": "tired_desk",
     "slack_shareability_score": 9,
